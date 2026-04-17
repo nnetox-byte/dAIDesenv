@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(where cl:*)",
+      "Bash(where g++)",
+      "Read(//c/Program Files \\(x86\\)/Microsoft Visual Studio/2022/**)",
+      "Read(//c/Program Files/Microsoft Visual Studio/**)",
+      "Bash(cmd /c \"taskkill /PID 35468 /F\")",
+      "Bash(wc -l \"c:/Users/neton/OneDrive/Projetos IA/Antigravit/dAIDesenv/apps/server/src/tools\"/*.ts \"c:/Users/neton/OneDrive/Projetos IA/Antigravit/dAIDesenv/apps/web/src/pages\"/*.tsx)",
+      "Bash(npx tsc:*)"
+    ]
+  }
+}

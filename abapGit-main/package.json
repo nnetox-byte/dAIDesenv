@@ -1,0 +1,38 @@
+{
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "test": "npm run eslint && npm run abaplint",
+    "merge": "abapmerge -f src/zabapgit.prog.abap -c zabapgit_standalone -o zabapgit.abap",
+    "merge.ci": "cp zabapgit.abap ci/zabapgit_standalone.prog.abap && cd ci && abaplint --format codeframe && cd ..",
+    "build": "rm -rf output && abap_transpile test/abap_transpile.json && cp -f src/ui/zabapgit_icon_font.w3mi.data.woff output/",
+    "unit": "npm run build && echo RUNNING && node output/index.mjs --skip-critical",
+    "coverage": "npm run unit && c8 node output/index.mjs --skip-critical && c8 report --reporter=html",
+    "integration": "npm run build && echo RUNNING && node output/index.mjs --only-critical",
+    "abaplint": "abaplint --format codeframe",
+    "express": "npm run build && node test/express.mjs",
+    "eslint": "eslint src"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abapGit/abapGit.git"
+  },
+  "c8": {
+    "all": true,
+    "src": [
+      "src"
+    ]
+  },
+  "devDependencies": {
+    "@abaplint/cli": "^2.118.6",
+    "@abaplint/database-sqlite": "^2.11.78",
+    "@abaplint/runtime": "^2.13.1",
+    "@abaplint/transpiler-cli": "^2.13.1",
+    "@eslint/js": "^10.0.1",
+    "abapmerge": "^0.16.7",
+    "c8": "^11.0.0",
+    "eslint": "^10.1.0",
+    "express": "^4.22.1",
+    "globals": "^16.5.0"
+  }
+}

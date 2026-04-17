@@ -1,0 +1,38 @@
+{
+  "global": {
+    "files": "/src/**/*.abap"
+  },
+  "syntax": {
+    "version": "v750",
+    "errorNamespace": "^(Z|Y|LCL_|TY_|TT_)"
+  },
+  "rules": {
+    "parser_error": true,
+    "check_syntax": true,
+    "unknown_types": false,
+    "implement_methods": true,
+    "avoid_use": {
+      "severity": "Error",
+      "define": true,
+      "endselect": true,
+      "execSQL": true,
+      "statics": true,
+      "break": true
+    },
+    "obsolete_statement": {
+      "severity": "Error",
+      "occurs": true,
+      "compute": true,
+      "add": true,
+      "subtract": true,
+      "multiply": true,
+      "divide": true,
+      "move": true,
+      "refresh": true,
+      "ranges": true
+    },
+    "sql_escape_host_variables": true,
+    "in_statement_indentation": false,
+    "indentation": false
+  }
+}

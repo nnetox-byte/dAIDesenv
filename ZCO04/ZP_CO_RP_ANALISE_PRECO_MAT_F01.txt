@@ -1,0 +1,1820 @@
+*----------------------------------------------------------------------*
+***INCLUDE ZP_CO_RP_ANALISE_PRECO_MAT_F01 .
+*----------------------------------------------------------------------*
+*&---------------------------------------------------------------------*
+*&      Form  ZF_INICIALIZA_PARAMETERS
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*  -->  p1        text
+*  <--  p2        text
+*----------------------------------------------------------------------*
+FORM zf_inicializa_parameters .
+
+  DATA: v_data_anterior TYPE dats,
+        v_data_fun      TYPE dats.
+
+  CLEAR: s_bukrs, s_bukrs[].
+  s_bukrs-sign   = 'I'.
+  s_bukrs-option = 'EQ'.
+  s_bukrs-low    = '1000'.
+  APPEND s_bukrs.
+
+  CLEAR: s_werks, s_werks[].
+  s_werks-sign   = 'I'.
+  s_werks-option = 'EQ'.
+  s_werks-low    = '1001'.
+  APPEND s_werks.
+  s_werks-low    = '1025'.
+  APPEND s_werks.
+  s_werks-low    = '1027'.
+  APPEND s_werks.
+  s_werks-low    = '1028'.
+  APPEND s_werks.
+  s_werks-low    = '1029'.
+  APPEND s_werks.
+
+  " calcula a data do mês anterior
+  v_data_fun = sy-datum.
+  MOVE '01' TO v_data_fun+6(2).
+  CALL FUNCTION 'RP_CALC_DATE_IN_INTERVAL'
+    EXPORTING
+      date      = v_data_fun "sy-datum
+      days      = '00'
+      months    = '01'
+      signum    = '-'
+      years     = '00'
+    IMPORTING
+      calc_date = v_data_anterior.
+
+  p_datde = p_datat = v_data_anterior(4).
+  p_popde = p_popat = v_data_anterior+4(2).
+
+  CLEAR: s_matpr, s_matpr[].
+  s_matpr-sign   = 'I'.
+  s_matpr-option = 'EQ'.
+  s_matpr-low    = 'FERT'.
+  APPEND s_matpr.
+  s_matpr-low    = 'HALB'.
+  APPEND s_matpr.
+  s_matpr-low    = 'ZFBN'.
+  APPEND s_matpr.
+  s_matpr-low    = 'AVON'.
+  APPEND s_matpr.
+
+ENDFORM.                    " ZF_INICIALIZA_PARAMETERS
+
+*&---------------------------------------------------------------------*
+*&      Form  ZF_INICIALIZA_VARIAVEIS
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*  -->  p1        text
+*  <--  p2        text
+*----------------------------------------------------------------------*
+FORM zf_inicializa_variaveis .
+
+  CLEAR: t_custo_mat[],
+         t_empmat[],
+         t_resultado[],
+         t_saida[],
+         t_saida_aux[].
+
+ENDFORM.                    " ZF_INICIALIZA_VARIAVEIS
+
+*&---------------------------------------------------------------------*
+*&      Form  ZF_VALIDA_OBRIGATORIOS
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*  -->  p1        text
+*  <--  p2        text
+*----------------------------------------------------------------------*
+FORM zf_valida_obrigatorios .
+
+  IF s_bukrs[] IS INITIAL.
+    MESSAGE s000(zcm_co_anpr) WITH 'Empresa' DISPLAY LIKE 'E'.
+    STOP.
+  ENDIF.
+
+  IF s_werks[] IS INITIAL.
+    MESSAGE s000(zcm_co_anpr) WITH 'Planta' DISPLAY LIKE 'E'.
+    STOP.
+  ENDIF.
+
+  IF s_mtart[] IS INITIAL.
+    MESSAGE s000(zcm_co_anpr) WITH 'Tipo de Material' DISPLAY LIKE 'E'.
+    STOP.
+  ENDIF.
+
+  IF s_matpr[] IS INITIAL.
+    MESSAGE s000(zcm_co_anpr) WITH 'Tipos de Materiais Produtivos' DISPLAY LIKE 'E'.
+    STOP.
+  ENDIF.
+
+ENDFORM.                    " ZF_VALIDA_OBRIGATORIOS
+
+*&---------------------------------------------------------------------*
+*&      Form  ZF_MONTA_RANGE_PERIODOS
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*  -->  p1        text
+*  <--  p2        text
+*----------------------------------------------------------------------*
+FORM zf_monta_range_periodos .
+
+  DATA: v_data_de  TYPE dats,
+        v_data_ate TYPE dats,
+        v_data_de_fun TYPE dats.
+
+  DATA: v_data_nova TYPE dats.
+
+  DATA: v_mes_de  TYPE n LENGTH 2,
+        v_mes_ate TYPE n LENGTH 2.
+
+  DATA: v_meses          TYPE i.
+  DATA: v_add_month      TYPE n LENGTH 2.
+  DATA: v_add_month_exit TYPE t5a4a-dlymo.
+
+  CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
+    EXPORTING
+      input  = p_popde
+    IMPORTING
+      output = v_mes_de.
+
+  CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
+    EXPORTING
+      input  = p_popat
+    IMPORTING
+      output = v_mes_ate.
+
+  CONCATENATE: p_datde v_mes_de  '01' INTO v_data_de,
+               p_datat v_mes_ate '01' INTO v_data_ate.
+
+  IF v_data_de > v_data_ate.
+    MESSAGE s001(zcm_co_anpr) DISPLAY LIKE 'E'.
+    STOP.
+  ENDIF.
+
+  CALL FUNCTION 'HR_99S_MONTHS_BETWEEN_DATES'
+    EXPORTING
+      p_begda  = v_data_de
+      p_endda  = v_data_ate
+    IMPORTING
+      p_months = v_meses.
+
+  CLEAR: r_periodo, r_periodo[].
+  r_periodo-sign   = 'I'.
+  r_periodo-option = 'EQ'.
+  IF v_meses IS NOT INITIAL.
+    WHILE v_add_month <= v_meses.
+      CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
+        EXPORTING
+          input  = v_add_month
+        IMPORTING
+          output = v_add_month_exit.
+
+      " calcula a data do período N vezes da data inicial
+      v_data_de_fun = v_data_de.
+      MOVE '01' TO v_data_de_fun+6(2).
+      CALL FUNCTION 'RP_CALC_DATE_IN_INTERVAL'
+        EXPORTING
+          date      = v_data_de_fun " v_data_de
+          days      = '00'
+          months    = v_add_month_exit
+          signum    = '+'
+          years     = '00'
+        IMPORTING
+          calc_date = v_data_nova.
+
+      r_periodo-low = v_data_nova.
+      APPEND r_periodo.
+
+      ADD 1 TO v_add_month.
+    ENDWHILE.
+  ELSE.
+    r_periodo-low = v_data_de.
+    APPEND r_periodo.
+  ENDIF.
+
+ENDFORM.                    " ZF_MONTA_RANGE_PERIODOS
+
+*&---------------------------------------------------------------------*
+*&      Form  ZF_SELECIONA_DADOS
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*  -->  p1        text
+*  <--  p2        text
+*----------------------------------------------------------------------*
+FORM zf_seleciona_dados .
+
+  DATA: v_bdatj TYPE ckmlcr-bdatj,
+        v_poper TYPE ckmlcr-poper.
+
+* recupera dados de empresa e material
+  SELECT t5~bukrs
+         t3~bwkey
+         t4~prctr
+         t1~matnr
+         t3~bwtar
+         t2~maktx
+         t1~mtart
+         t3~mlast
+         t1~meins
+         t6~waers
+         t3~kaln1
+         t4~altsl ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+    INTO TABLE t_empmat
+    FROM mara AS t1
+      INNER JOIN makt  AS t2 ON t2~matnr EQ t1~matnr
+      INNER JOIN mbew  AS t3 ON t3~matnr EQ t1~matnr
+      INNER JOIN marc  AS t4 ON t4~matnr EQ t1~matnr
+                            AND t4~werks EQ t3~bwkey
+      INNER JOIN t001k AS t5 ON t5~bwkey EQ t3~bwkey
+      INNER JOIN t001  AS t6 ON t6~bukrs EQ t5~bukrs
+                            AND t6~spras EQ t2~spras
+   WHERE t1~matnr IN s_matnr
+     AND t1~mtart IN s_mtart
+     AND t2~spras EQ sy-langu
+     AND t3~bwkey IN s_werks
+     AND t3~bwtar IN s_bwtar
+     AND t3~mlast IN ('2','3')
+     AND t4~prctr IN s_prctr
+     AND t5~bukrs IN s_bukrs.
+
+  IF t_empmat[] IS NOT INITIAL.
+
+    v_bdatj = p_datat.
+    v_poper = p_popat.
+
+*   recupera dados de custo
+    SELECT t1~kalnr
+           t1~bdatj
+           t1~poper
+           t1~untper
+           t1~curtp
+           t1~vprsv
+           t1~stprs
+           t1~pvprs
+           t1~peinh
+           t1~salk3
+           t2~status
+           t2~lbkum
+      APPENDING TABLE t_custo_mat
+      FROM ckmlcr AS t1
+        INNER JOIN ckmlpp AS t2 ON t2~kalnr  EQ t1~kalnr
+                               AND t2~bdatj  EQ t1~bdatj
+                               AND t2~poper  EQ t1~poper
+                               AND t2~untper EQ t1~untper
+      FOR ALL ENTRIES IN t_empmat
+     WHERE t1~kalnr  EQ t_empmat-kaln1
+       "AND t1~bdatj <= v_bdatj
+       "AND t1~bdatj  >= '2020' AND t1~bdatj <= v_bdatj
+       AND t1~bdatj BETWEEN p_datde AND p_datat
+       AND t1~poper  <= v_poper
+       AND t1~untper EQ '0'
+       AND t1~curtp  EQ '10'.
+
+    SORT t_custo_mat BY kalnr bdatj poper.
+
+    " descrição dos elementos de custos
+    SELECT  t1~elemt  " Número do elemento de custos
+            t1~el_hv  " Coluna KST* de ET_KEPH_MLCD
+            t2~txele  " Descrição do elemento de custos
+      INTO TABLE t_tckh3
+      FROM  tckh3 AS t1
+        INNER JOIN tckh1 AS t2 ON t2~elehk = t1~elehk
+                              AND t2~elemt = t1~elemt
+     WHERE  t1~elehk EQ 'Z1'
+       AND  t2~spras EQ sy-langu.
+
+    ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+    TYPES:
+          BEGIN OF ty_version,
+              matnr    TYPE j_3amad-matnr,
+              werks    TYPE j_3amad-werks,
+              j_3akord TYPE j_3amad-j_3akord,
+              j_3asigr TYPE j_3amad-j_3asigr,
+              verid    TYPE /afs/mkal-verid,
+          END OF ty_version .
+    TYPES:
+         BEGIN OF ty_route,
+           matnr    TYPE mapl-matnr,
+           werks    TYPE mapl-werks,
+           plnty    TYPE mapl-plnty,
+           plnnr    TYPE mapl-plnnr,
+           plnal    TYPE mapl-plnal,
+           arbid    TYPE plpo-arbid,
+         END OF ty_route .
+    TYPES: BEGIN OF ty_crco,
+             arbid TYPE crco-objid,
+             kostl TYPE crco-kostl,
+             werks TYPE crhd-werks,
+             arbpl TYPE crhd-arbpl,
+           END OF ty_crco.
+
+    DATA: lt_crco TYPE TABLE OF ty_crco,
+          ls_crco TYPE ty_crco.
+    DATA lt_route   TYPE TABLE OF ty_route.
+    DATA: lt_version TYPE TABLE OF ty_version.
+    DATA: lw_version TYPE ty_version.
+
+    DATA: r_plnal    TYPE RANGE OF mapl-plnal,
+          wr_plnal   LIKE LINE OF r_plnal.
+
+    DATA ls_version LIKE LINE OF lt_version.
+    DATA lv_plnal TYPE mapl-plnal.
+    FIELD-SYMBOLS <route> LIKE LINE OF lt_route.
+    FIELD-SYMBOLS <crco> LIKE LINE OF lt_crco.
+    FIELD-SYMBOLS <empmat> LIKE LINE OF t_empmat.
+
+    SELECT j_3amad~matnr
+           j_3amad~werks
+           j_3amad~j_3akord
+           j_3amad~j_3asigr
+           /afs/mkal~verid
+      FROM j_3amad
+      INNER JOIN /afs/mkal
+              ON /afs/mkal~matnr    = j_3amad~matnr
+             AND /afs/mkal~werks    = j_3amad~werks
+             AND /afs/mkal~j_3asigr = j_3amad~j_3asigr
+      INTO TABLE lt_version
+      FOR ALL ENTRIES IN t_empmat
+     WHERE j_3amad~matnr    EQ t_empmat-matnr
+       AND j_3amad~werks    EQ t_empmat-bwkey.
+    SORT lt_version BY matnr werks.
+
+    LOOP AT lt_version INTO lw_version.
+      CLEAR wr_plnal-low.
+      wr_plnal-sign = 'I'. wr_plnal-option = 'EQ'. wr_plnal-low = lw_version-verid+2(2).
+      COLLECT wr_plnal INTO r_plnal.
+      CLEAR wr_plnal-low.
+      wr_plnal-sign = 'I'. wr_plnal-option = 'EQ'. wr_plnal-low = lw_version-j_3asigr.
+      COLLECT wr_plnal INTO r_plnal.
+    ENDLOOP.
+
+    SELECT mapl~matnr
+           mapl~werks
+           mapl~plnty
+           mapl~plnnr
+           mapl~plnal
+           plpo~arbid
+
+      FROM mapl
+
+      INNER JOIN plko  ON mapl~plnty = plko~plnty
+                      AND mapl~plnnr = plko~plnnr
+                      AND mapl~plnal = plko~plnal
+                      AND mapl~werks = plko~werks
+
+      INNER JOIN plas  ON plas~plnty = plko~plnty
+                      AND plas~plnnr = plko~plnnr
+                      AND plas~plnal = plko~plnal
+
+      INNER JOIN plpo  ON plpo~plnty = plas~plnty
+                      AND plpo~plnnr = plas~plnnr
+                      AND plpo~plnkn = plas~plnkn
+                      AND plpo~zaehl = plas~zaehl
+
+      INTO TABLE lt_route
+  FOR ALL ENTRIES IN t_empmat
+    WHERE mapl~matnr EQ t_empmat-matnr
+      AND mapl~werks EQ t_empmat-bwkey
+      AND mapl~plnal IN r_plnal
+      AND plas~loekz NE 'X'.
+    SORT lt_route BY matnr werks plnal.
+
+    SELECT crco~objid AS arbid crco~kostl crhd~werks crhd~arbpl
+             INTO TABLE lt_crco
+             FROM crco
+       INNER JOIN crhd
+               ON crhd~objid = crco~objid
+              AND crhd~objty = crco~objty
+      FOR ALL ENTRIES IN lt_route
+            WHERE crco~objid EQ lt_route-arbid
+              AND crhd~werks EQ lt_route-werks.
+    SORT lt_crco BY arbid werks.
+
+    LOOP AT t_empmat ASSIGNING <empmat>.
+
+      CLEAR ls_version.
+      READ TABLE lt_version INTO ls_version WITH KEY matnr = <empmat>-matnr
+                                                     werks = <empmat>-bwkey
+                                                      BINARY SEARCH.
+
+      IF <empmat>-altsl EQ '3'.
+        lv_plnal = lw_version-verid+2(2).
+      ELSE.
+        lv_plnal = lw_version-j_3asigr.
+      ENDIF.
+
+
+      READ TABLE lt_route ASSIGNING <route> WITH KEY matnr = <empmat>-matnr
+                                                     werks = <empmat>-bwkey
+                                                     plnal = lv_plnal
+                                                     BINARY SEARCH.
+      CHECK sy-subrc EQ 0.
+
+      READ TABLE lt_crco ASSIGNING <crco> WITH KEY arbid = <route>-arbid
+                                                   werks = <route>-werks
+                                                   BINARY SEARCH.
+      CHECK sy-subrc EQ 0.
+      <empmat>-kostl = <crco>-kostl.
+    ENDLOOP.
+
+    "<<END - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+  ENDIF.
+
+ENDFORM.                    " ZF_SELECIONA_DADOS
+
+*&---------------------------------------------------------------------*
+*&      Form  ZF_PROCESSA_DADOS
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*  -->  p1        text
+*  <--  p2        text
+*----------------------------------------------------------------------*
+FORM zf_processa_dados .
+
+  DATA: t_custo_mat_aux LIKE t_custo_mat,
+        w_aux           LIKE w_custo_mat.
+
+  DATA: v_bdatj TYPE ckmlcr-bdatj,
+        v_poper TYPE ckmlcr-poper.
+
+  DATA: lv_index TYPE sytabix.
+
+  SORT: t_empmat    BY matnr bwtar,
+        t_custo_mat BY kalnr bdatj poper.
+
+  t_custo_mat_aux[] = t_custo_mat[].
+  SORT t_custo_mat_aux BY kalnr bdatj DESCENDING poper DESCENDING.
+
+  " monta a tabela resultado, ainda sem os valores, para o processamento
+  LOOP AT t_empmat INTO w_empmat.
+
+    CLEAR w_resultado.
+
+    IF go_ca->gs_acessos-tab_bukrs IS INITIAL OR w_empmat-bukrs NOT IN go_ca->gs_acessos-tab_bukrs.
+      CONTINUE.
+    ENDIF.
+
+    IF go_ca->gs_acessos-tab_werks IS INITIAL OR w_empmat-bwkey NOT IN go_ca->gs_acessos-tab_werks.
+      CONTINUE.
+    ENDIF.
+
+    MOVE: w_empmat-bukrs  TO w_resultado-bukrs,
+          w_empmat-bwkey  TO w_resultado-bwkey,
+          w_empmat-prctr  TO w_resultado-prctr,
+          w_empmat-kostl  TO w_resultado-kostl,
+          w_empmat-matnr  TO w_resultado-matnr,
+          w_empmat-bwtar  TO w_resultado-bwtar,
+          w_empmat-maktx  TO w_resultado-maktx,
+          w_empmat-mtart  TO w_resultado-mtart,
+          w_empmat-mlast  TO w_resultado-mlast,
+          w_empmat-meins  TO w_resultado-meins_mara,
+          w_empmat-waers  TO w_resultado-waers,
+          w_empmat-kaln1  TO w_resultado-kaln1_mbew.
+
+    IF w_resultado-meins_mara IS NOT INITIAL.
+      CALL FUNCTION 'CONVERSION_EXIT_CUNIT_OUTPUT'
+        EXPORTING
+          input          = w_resultado-meins_mara
+          language       = sy-langu
+        IMPORTING
+          output         = w_resultado-meins_char
+        EXCEPTIONS
+          unit_not_found = 1
+          OTHERS         = 2.
+      IF sy-subrc <> 0.
+* Implement suitable error handling here
+      ENDIF.
+    ENDIF.
+
+    " GPRADO - 21.04.21 - Dados de hierarquia de produto
+    SELECT SINGLE prodh mvgr1 mvgr2 mvgr3 mvgr4 mvgr5 j_3avasg
+      INTO (w_resultado-prodh,w_resultado-mvgr1,w_resultado-mvgr2,w_resultado-mvgr3,w_resultado-mvgr4,w_resultado-mvgr5,w_resultado-j_3avasg)
+      FROM mvke
+     WHERE matnr = w_resultado-matnr
+       AND vkorg = w_resultado-bukrs
+       AND vtweg = '10'.
+
+    w_resultado-prodh2 = w_resultado-prodh.
+
+    SELECT SINGLE vtext
+      INTO w_resultado-desprodh
+      FROM t179t
+     WHERE spras = sy-langu
+       AND prodh = w_resultado-prodh(5).
+
+    w_resultado-prodh = w_resultado-prodh(5).
+
+    ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+    "Valida Nível 2 Hierarquia
+    IF s_prodh2[] IS NOT INITIAL. CHECK w_resultado-prodh2 IN s_prodh2. ENDIF.
+    "Valida Kostl
+    IF s_kostl[] IS NOT INITIAL. CHECK w_resultado-kostl IN s_kostl[]. ENDIF.
+    "Valida os MVGR
+    IF s_mvgr1[] IS NOT INITIAL. CHECK w_resultado-mvgr1 IN s_mvgr1[]. ENDIF.
+    IF s_mvgr2[] IS NOT INITIAL. CHECK w_resultado-mvgr2 IN s_mvgr2[]. ENDIF.
+    IF s_mvgr3[] IS NOT INITIAL. CHECK w_resultado-mvgr3 IN s_mvgr3[]. ENDIF.
+    IF s_mvgr4[] IS NOT INITIAL. CHECK w_resultado-mvgr4 IN s_mvgr4[]. ENDIF.
+    IF s_mvgr5[] IS NOT INITIAL. CHECK w_resultado-mvgr5 IN s_mvgr5[]. ENDIF.
+
+    SELECT SINGLE prodh
+      INTO w_resultado-prodh2
+      FROM t179
+     WHERE prodh = w_resultado-prodh2
+       AND stufe EQ 2.
+    IF sy-subrc NE 0.
+      CLEAR w_resultado-prodh2.
+    ELSE.
+      SELECT SINGLE vtext
+        INTO w_resultado-desprodh2
+        FROM t179t
+       WHERE spras = sy-langu
+         AND prodh = w_resultado-prodh2.
+    ENDIF.
+
+    SELECT SINGLE bezei
+      INTO w_resultado-desmvgr2
+      FROM tvm2t
+     WHERE spras = sy-langu
+       AND mvgr2 = w_resultado-mvgr2.
+
+    SELECT SINGLE bezei
+      INTO w_resultado-desmvgr3
+      FROM tvm3t
+     WHERE spras = sy-langu
+       AND mvgr3 = w_resultado-mvgr3.
+
+    SELECT SINGLE bezei
+      INTO w_resultado-desmvgr4
+      FROM tvm4t
+     WHERE spras = sy-langu
+       AND mvgr4 = w_resultado-mvgr4.
+
+    SELECT SINGLE bezei
+      INTO w_resultado-desmvgr5
+      FROM tvm5t
+     WHERE spras = sy-langu
+       AND mvgr5 = w_resultado-mvgr5.
+    "<<END - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+
+    SELECT SINGLE bezei
+      INTO w_resultado-desmvgr1
+      FROM tvm1t
+     WHERE spras = sy-langu
+       AND mvgr1 = w_resultado-mvgr1.
+
+    SELECT SINGLE text
+      INTO w_resultado-desj_3avasg
+      FROM j_3avasgrt
+     WHERE spras = sy-langu
+       AND j_3avasg = w_resultado-j_3avasg.
+
+    SELECT SINGLE dispo
+      INTO w_resultado-dispo
+      FROM marc
+     WHERE werks = w_resultado-bwkey
+       AND matnr = w_resultado-matnr.
+
+    SELECT SINGLE dsnam
+      INTO w_resultado-dsnam
+      FROM t024d
+     WHERE werks = w_resultado-bwkey
+       AND dispo = w_resultado-dispo.
+
+    LOOP AT r_periodo.
+      v_bdatj = r_periodo-low(4).
+      v_poper = r_periodo-low+4(2).
+
+      READ TABLE t_custo_mat TRANSPORTING NO FIELDS
+      WITH KEY kalnr = w_empmat-kaln1
+               bdatj = v_bdatj
+               poper = v_poper
+      BINARY SEARCH. " GPRADO - 08.09.20 - Performance
+
+      IF sy-subrc = 0.
+        lv_index = sy-tabix.
+        LOOP AT t_custo_mat INTO w_custo_mat FROM lv_index.
+
+          IF w_custo_mat-kalnr <> w_empmat-kaln1 OR " GPRADO - 08.09.20 - Performance
+             w_custo_mat-bdatj <> v_bdatj        OR
+             w_custo_mat-poper <> v_poper.
+            EXIT.
+          ENDIF.
+
+          MOVE: w_custo_mat-bdatj   TO w_resultado-bdatj ,
+                w_custo_mat-poper   TO w_resultado-poper ,
+                w_custo_mat-vprsv   TO w_resultado-vprsv ,
+                w_custo_mat-stprs   TO w_resultado-stprs ,
+                w_custo_mat-pvprs   TO w_resultado-pvprs ,
+                w_custo_mat-peinh   TO w_resultado-peinh ,
+                w_custo_mat-salk3   TO w_resultado-val_total_v ,
+                w_custo_mat-status  TO w_resultado-status,
+                w_custo_mat-lbkum   TO w_resultado-qtd_total_v .
+
+          APPEND w_resultado TO t_resultado.
+        ENDLOOP.
+      ELSE.
+        READ TABLE t_custo_mat_aux TRANSPORTING NO FIELDS
+        WITH KEY kalnr = w_empmat-kaln1
+        BINARY SEARCH.
+        IF sy-subrc = 0.
+          lv_index = sy-tabix.
+          LOOP AT t_custo_mat_aux INTO w_aux FROM lv_index WHERE kalnr = w_empmat-kaln1
+                                                             AND bdatj <= v_bdatj
+                                                             AND poper <= v_poper.
+            MOVE: v_bdatj       TO w_resultado-bdatj ,
+                  v_poper       TO w_resultado-poper ,
+                  w_aux-vprsv   TO w_resultado-vprsv ,
+                  w_aux-stprs   TO w_resultado-stprs ,
+                  w_aux-pvprs   TO w_resultado-pvprs ,
+                  w_aux-peinh   TO w_resultado-peinh ,
+                  w_aux-salk3   TO w_resultado-val_total_v ,
+                  w_aux-status  TO w_resultado-status,
+                  w_aux-lbkum   TO w_resultado-qtd_total_v .
+
+            APPEND w_resultado TO t_resultado.
+
+            EXIT. " sai no primeiro registro pois a tabela está em ordem decrescente
+          ENDLOOP.
+        ENDIF.
+      ENDIF.
+    ENDLOOP.
+*    ENDIF.
+
+  ENDLOOP.
+
+  FREE: t_custo_mat_aux. " GPRADO - 08.09.20 - Performance
+  FREE: t_custo_mat , t_empmat.  " GPRADO - 22.04.25 - Performance
+
+ENDFORM.                    " ZF_PROCESSA_DADOS
+
+*&---------------------------------------------------------------------*
+*&      Form  ZF_MONTA_VALORES
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*  -->  p1        text
+*  <--  p2        text
+*----------------------------------------------------------------------*
+FORM zf_monta_valores .
+
+  DATA: v_it_kalnr TYPE ckmv0_matobj_tbl,
+        v_wa_kalnr LIKE LINE OF v_it_kalnr.
+
+  DATA: v_ir_keart TYPE ckmv0_yt_keart,
+        v_wa_keart LIKE LINE OF v_ir_keart.
+
+  DATA: v_ir_mlcct TYPE ckmv0_yt_mlcct,
+        v_wa_mlcct LIKE LINE OF v_ir_mlcct.
+
+  DATA: v_ir_kkzst TYPE ckmv0_yt_kkzst,
+        v_wa_kkzst LIKE LINE OF v_ir_kkzst.
+
+  DATA: v_ir_curtp TYPE ckmv0_yt_curtp,
+        v_wa_curtp LIKE LINE OF v_ir_curtp.
+
+  DATA: v_et_keph_mlcd TYPE ccs01_t_keph_mlcd,
+        v_wa_keph_mlcd LIKE LINE OF v_et_keph_mlcd,
+        v_et_keph_mlcd_nalloc TYPE ccs01_t_keph_mlcd,
+        v_wa_keph_mlcd_nalloc LIKE LINE OF v_et_keph_mlcd_nalloc.
+
+  DATA: v_proc_001 TYPE abap_bool,
+        v_proc_100 TYPE abap_bool,
+        v_proc_101 TYPE abap_bool,
+        v_proc_102 TYPE abap_bool,
+        v_proc_103 TYPE abap_bool,
+        v_proc_104 TYPE abap_bool,
+        v_proc_105 TYPE abap_bool,
+        v_proc_106 TYPE abap_bool,
+        v_proc_200 TYPE abap_bool,
+        v_proc_250 TYPE abap_bool,
+        v_proc_300 TYPE abap_bool,
+        v_proc_400 TYPE abap_bool,
+        v_proc_401 TYPE abap_bool,
+        v_proc_402 TYPE abap_bool,
+        v_proc_403 TYPE abap_bool,
+        v_proc_404 TYPE abap_bool,
+        v_proc_405 TYPE abap_bool,
+        v_proc_406 TYPE abap_bool,
+        v_proc_407 TYPE abap_bool,
+        v_proc_408 TYPE abap_bool,
+        v_proc_409 TYPE abap_bool,
+        v_proc_999 TYPE abap_bool.
+
+  DATA: v_tot_val_elem_01   TYPE ty_resultado-val_elem_01,
+        v_tot_val_elem_02   TYPE ty_resultado-val_elem_02,
+        v_tot_val_elem_03   TYPE ty_resultado-val_elem_03,
+        v_tot_val_elem_04   TYPE ty_resultado-val_elem_04,
+        v_tot_val_elem_05   TYPE ty_resultado-val_elem_05,
+        v_tot_val_elem_06   TYPE ty_resultado-val_elem_06,
+        v_tot_val_elem_07   TYPE ty_resultado-val_elem_07,
+        v_tot_val_elem_08   TYPE ty_resultado-val_elem_08,
+        v_tot_val_elem_09   TYPE ty_resultado-val_elem_09,
+        v_tot_val_elem_10   TYPE ty_resultado-val_elem_10,
+        v_tot_val_total     TYPE ty_resultado-val_total.
+
+  DATA: v_informa    TYPE string.
+  DATA: v_percentage TYPE i.
+
+  DATA: w_saiaux LIKE w_saida.
+
+  FIELD-SYMBOLS: <fs_resultado> TYPE ty_resultado,
+                 <fs_aux>       TYPE ty_resultado.
+
+  CLEAR: v_wa_keart, v_ir_keart.
+  v_wa_keart-sign   = 'I'.
+  v_wa_keart-option = 'EQ'.
+  v_wa_keart-low    = 'H'.
+  APPEND v_wa_keart TO v_ir_keart.
+
+  CLEAR: v_wa_mlcct, v_ir_mlcct.
+  v_wa_mlcct-sign   = 'I'.
+  v_wa_mlcct-option = 'EQ'.
+  v_wa_mlcct-low    = ' '.
+  APPEND v_wa_mlcct TO v_ir_mlcct.
+
+  CLEAR: v_wa_kkzst, v_ir_kkzst.
+  v_wa_kkzst-sign   = 'I'.
+  v_wa_kkzst-option = 'EQ'.
+  v_wa_kkzst-low    = ' '.
+  APPEND v_wa_kkzst TO v_ir_kkzst.
+
+  CLEAR: v_wa_curtp, v_ir_curtp.
+  v_wa_curtp-sign   = 'I'.
+  v_wa_curtp-option = 'EQ'.
+  v_wa_curtp-low    = '10'.
+  APPEND v_wa_curtp TO v_ir_curtp.
+
+  DATA: v_perc_s TYPE string ,
+        v_line_s TYPE string ,
+        v_tota_s TYPE string .
+
+  LOOP AT t_resultado ASSIGNING <fs_resultado>.
+
+    v_percentage = round( val = ( sy-tabix / lines( t_resultado ) ) * 100  dec = 0 ).
+    v_tota_s = sy-tabix.
+
+    IF sy-batch = 'X'.
+      IF go_ca->get_param( i_bukrs = <fs_resultado>-bukrs  i_chave = 'ZCO004_SHOWPROG' ) = 'X'.
+        v_perc_s = v_percentage.
+        MESSAGE s000(zco) WITH v_perc_s '% proc.'.
+
+        v_line_s = lines( t_resultado ).
+
+        MESSAGE s000(zco) WITH 'Linhas:' v_line_s '/Proc.:' v_tota_s.
+
+        UPDATE ztbca_par_emp SET valor = ''
+                                 aedat = sy-datum
+                                 aezet = sy-uzeit
+                                 aenam = sy-uname
+        WHERE bukrs = <fs_resultado>-bukrs AND chave = 'ZCO004_SHOWPROG'.
+        COMMIT WORK.
+      ENDIF.
+    ENDIF.
+
+    CONCATENATE 'Calculando valor p/ material: '
+                <fs_resultado>-matnr '-'
+                <fs_resultado>-bwtar
+           INTO v_informa SEPARATED BY space.
+
+    "Imprimir a mensagem para verificar qual é o material que está apresentando erro.
+*    IF sy-batch IS NOT INITIAL.
+*      MESSAGE v_informa TYPE 'I'.
+*    ENDIF.
+
+    PERFORM informa USING v_informa v_percentage.
+
+    CLEAR: v_dom_material_produzido,
+           v_val_medio_movel.
+
+    IF <fs_resultado>-mtart IN s_matpr.
+      v_dom_material_produzido = 'S'.
+    ELSE.
+      IF <fs_resultado>-qtd_total_v IS NOT INITIAL.
+        v_val_medio_movel = <fs_resultado>-val_total_v / <fs_resultado>-qtd_total_v.
+      ENDIF.
+      REFRESH: t_ckmlcr.
+      " seleciona os dados para recuperar o custo do período anterior ao processado
+      SELECT kalnr bdatj poper untper curtp salk3
+        INTO TABLE t_ckmlcr
+        FROM ckmlcr
+       WHERE kalnr  = <fs_resultado>-kaln1_mbew
+         AND untper = '0'
+         AND curtp  = '10'.
+      SORT t_ckmlcr BY bdatj DESCENDING poper DESCENDING.
+    ENDIF.
+
+    CLEAR: v_wa_kalnr, v_it_kalnr.
+    v_wa_kalnr-kalnr = <fs_resultado>-kaln1_mbew.
+    v_wa_kalnr-bwkey = <fs_resultado>-bwkey.
+    APPEND v_wa_kalnr TO v_it_kalnr.
+
+    REFRESH: v_et_keph_mlcd,
+             v_et_keph_mlcd_nalloc.
+
+    CALL FUNCTION 'MLCCS_KEPH_MLCD_READ'
+      EXPORTING
+        i_refresh_buffer       = 'X'
+        it_kalnr               = v_it_kalnr
+        i_from_bdatj           = <fs_resultado>-bdatj
+        i_from_poper           = <fs_resultado>-poper
+        ir_keart               = v_ir_keart
+        ir_mlcct               = v_ir_mlcct
+        ir_kkzst               = v_ir_kkzst
+        ir_curtp               = v_ir_curtp
+      IMPORTING
+        et_keph_mlcd           = v_et_keph_mlcd
+        et_keph_mlcd_not_alloc = v_et_keph_mlcd_nalloc.
+
+    REFRESH: t_saida_aux.
+
+    CLEAR: v_proc_001,
+           v_proc_100,
+           v_proc_101,
+           v_proc_102,
+           v_proc_103,
+           v_proc_104,
+           v_proc_105,
+           v_proc_106,
+           v_proc_200,
+           v_proc_250,
+           v_proc_300,
+           v_proc_400,
+           v_proc_401,
+           v_proc_402,
+           v_proc_403,
+           v_proc_404,
+           v_proc_405,
+           v_proc_406,
+           v_proc_407,
+           v_proc_408,
+           v_proc_409,
+           v_proc_999.
+
+* GPRADO - 06.11.14 - Para incluir novas linhas (ET_KEPH_MLCD-PTYP), consultar transação OMX9
+
+    LOOP AT v_et_keph_mlcd INTO v_wa_keph_mlcd.
+      " Condição para numerador 001: Estoque inicial
+      IF v_wa_keph_mlcd-categ  = 'AB' AND
+         v_wa_keph_mlcd-ptyp   = ' '  AND
+         v_wa_keph_mlcd-objtyp = 'CA'
+        AND '001' IN s_num. ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+        PERFORM zf_calcula_valor USING c_001 c_001_desc v_proc_001 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_001 = abap_true.
+      ENDIF.
+
+**********************************************************************
+* GPRADO - 06.11.14 - Linha 100 não deve mais ser exibida
+      " Condição para numerador 100: Entradas
+*      case v_wa_keph_mlcd-categ.
+*        when 'PC' or 'ZU' or 'VP'.
+*          if v_wa_keph_mlcd-ptyp   = ' ' and
+*             v_wa_keph_mlcd-objtyp = 'CA'.
+*            perform zf_calcula_valor using c_100 c_100_desc v_proc_100 v_wa_keph_mlcd <fs_resultado>.
+*            v_proc_100 = abap_true.
+*          endif.
+*      endcase.
+**********************************************************************
+
+      " Condição para numerador 101: Entradas/Suprimento
+      IF v_wa_keph_mlcd-categ = 'ZU' AND
+         v_wa_keph_mlcd-ptyp  = 'B+'
+        AND '101' IN s_num.
+        PERFORM zf_calcula_valor USING c_101 c_101_desc v_proc_101 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_101 = abap_true.
+      ENDIF.
+
+      " Condição para numerador 102: Entradas/Pedido
+      IF v_wa_keph_mlcd-categ = 'ZU' AND
+         v_wa_keph_mlcd-ptyp  = 'BB' AND '102' IN s_num.
+        PERFORM zf_calcula_valor USING c_102 c_102_desc v_proc_102 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_102 = abap_true.
+      ENDIF.
+
+      " Condição para numerador 103: Entradas/Produção
+      IF v_wa_keph_mlcd-categ = 'ZU' AND
+         v_wa_keph_mlcd-ptyp  = 'BF' AND '103' IN s_num.
+        PERFORM zf_calcula_valor USING c_103 c_103_desc v_proc_103 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_103 = abap_true.
+      ENDIF.
+
+      " Condição para numerador 104: Entradas/Subcontratação
+      IF v_wa_keph_mlcd-categ = 'ZU' AND
+         v_wa_keph_mlcd-ptyp  = 'BL' AND '104' IN s_num.
+        PERFORM zf_calcula_valor USING c_104 c_104_desc v_proc_104 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_104 = abap_true.
+      ENDIF.
+
+      " Condição para numerador 105: Entradas/Transferência de Estoque
+      IF v_wa_keph_mlcd-categ = 'ZU' AND
+         v_wa_keph_mlcd-ptyp  = 'BU' AND '105' IN s_num.
+        PERFORM zf_calcula_valor USING c_105 c_105_desc v_proc_105 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_105 = abap_true.
+      ENDIF.
+
+      " Condição para numerador 106: Entradas/Transferência de Material
+      IF v_wa_keph_mlcd-categ = 'ZU' AND
+         v_wa_keph_mlcd-ptyp  = 'BUBM' AND '106' IN s_num.
+        PERFORM zf_calcula_valor USING c_106 c_106_desc v_proc_106 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_106 = abap_true.
+      ENDIF.
+
+      " Condição para numerador 200: Outras entradas/consumos
+      IF v_wa_keph_mlcd-categ = 'VP' AND
+         v_wa_keph_mlcd-ptyp  = 'DC' AND '200' IN s_num.
+        PERFORM zf_calcula_valor USING c_200 c_200_desc v_proc_200 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_200 = abap_true.
+      ENDIF.
+
+      " Condição para numerador 300: Estoque acumulado
+      CASE v_wa_keph_mlcd-categ.
+        WHEN 'AB' OR 'PC' OR 'ZU' OR 'VP'.
+          IF v_wa_keph_mlcd-ptyp   = ' ' AND
+             v_wa_keph_mlcd-objtyp = 'CA' AND '300' IN s_num.
+            PERFORM zf_calcula_valor USING c_300 c_300_desc v_proc_300 v_wa_keph_mlcd <fs_resultado>.
+            v_proc_300 = abap_true.
+          ENDIF.
+      ENDCASE.
+
+**********************************************************************
+* GPRADO - 06.11.14 - Linha 400 não deve mais ser exibida
+      " Condição para numerador 400: Consumo
+*      if v_wa_keph_mlcd-categ  = 'VN' and
+*         v_wa_keph_mlcd-ptyp   = ' '  and
+*         v_wa_keph_mlcd-objtyp = 'CA'.
+*        perform zf_calcula_valor using c_400 c_400_desc v_proc_400 v_wa_keph_mlcd <fs_resultado>.
+*        v_proc_400 = abap_true.
+*      endif.
+**********************************************************************
+
+      " Condição para numerador 401: Consumo/Consumo
+      IF v_wa_keph_mlcd-categ = 'VN' AND
+         v_wa_keph_mlcd-ptyp  = 'V+' AND '401' IN s_num.
+        PERFORM zf_calcula_valor USING c_401 c_401_desc v_proc_401 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_401 = abap_true.
+      ENDIF.
+
+      " Condição para numerador 402: Consumo/Consumo para ordens de um nível
+      IF v_wa_keph_mlcd-categ = 'VN' AND
+         v_wa_keph_mlcd-ptyp  = 'VEAU' AND '402' IN s_num.
+        PERFORM zf_calcula_valor USING c_402 c_402_desc v_proc_402 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_402 = abap_true.
+      ENDIF.
+
+      " Condição para numerador 403: Consumo/Produção
+      IF v_wa_keph_mlcd-categ = 'VN' AND
+         v_wa_keph_mlcd-ptyp  = 'VF' AND '403' IN s_num.
+        PERFORM zf_calcula_valor USING c_403 c_403_desc v_proc_403 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_403 = abap_true.
+      ENDIF.
+
+      " Condição para numerador 404: Consumo/Centro de custo
+      IF v_wa_keph_mlcd-categ = 'VN' AND
+         v_wa_keph_mlcd-ptyp  = 'VK' AND '404' IN s_num.
+        PERFORM zf_calcula_valor USING c_404 c_404_desc v_proc_404 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_404 = abap_true.
+      ENDIF.
+
+      " Condição para numerador 405: Consumo/Subcontratação
+      IF v_wa_keph_mlcd-categ = 'VN' AND
+         v_wa_keph_mlcd-ptyp  = 'VL' AND '405' IN s_num.
+        PERFORM zf_calcula_valor USING c_405 c_405_desc v_proc_405 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_405 = abap_true.
+      ENDIF.
+
+      " Condição para numerador 406: Consumo/Transferência de Estoque
+      IF v_wa_keph_mlcd-categ = 'VN' AND
+         v_wa_keph_mlcd-ptyp  = 'VU' AND '406' IN s_num.
+        PERFORM zf_calcula_valor USING c_406 c_406_desc v_proc_406 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_406 = abap_true.
+      ENDIF.
+
+      " Condição para numerador 407: Consumo/Transferência de material
+      IF v_wa_keph_mlcd-categ = 'VN' AND
+         v_wa_keph_mlcd-ptyp  = 'VUBM' AND '407' IN s_num.
+        PERFORM zf_calcula_valor USING c_407 c_407_desc v_proc_407 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_407 = abap_true.
+      ENDIF.
+
+      " Condição para numerador 408: Consumo/WIP produção
+      IF v_wa_keph_mlcd-categ = 'VN' AND
+         v_wa_keph_mlcd-ptyp  = 'VW' AND '408' IN s_num.
+        PERFORM zf_calcula_valor USING c_408 c_408_desc v_proc_408 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_408 = abap_true.
+      ENDIF.
+
+      " Condição para numerador 999: Estoque final
+      IF v_wa_keph_mlcd-categ  = 'EB' AND
+         v_wa_keph_mlcd-ptyp   = ' '  AND
+         v_wa_keph_mlcd-objtyp = 'CA' AND '999' IN s_num.
+        PERFORM zf_calcula_valor USING c_999 c_999_desc v_proc_999 v_wa_keph_mlcd <fs_resultado>.
+        v_proc_999 = abap_true.
+      ENDIF.
+    ENDLOOP.
+
+    " Filtrar as linhas do parâmetro de exportação
+    LOOP AT v_et_keph_mlcd_nalloc INTO v_wa_keph_mlcd_nalloc.
+      " Condição para numerador 409: Consumo/Não alocado
+      IF v_wa_keph_mlcd_nalloc-categ  = 'VN' AND
+         v_wa_keph_mlcd_nalloc-ptyp   = ' '  AND
+         v_wa_keph_mlcd_nalloc-objtyp = 'NA' AND '409' IN s_num.
+        PERFORM zf_calcula_valor USING c_409 c_409_desc v_proc_409 v_wa_keph_mlcd_nalloc <fs_resultado>.
+        v_proc_409 = abap_true.
+      ENDIF.
+    ENDLOOP.
+
+    " preenche as linhas que não foram processadas
+    IF v_proc_001 EQ abap_false.
+      CLEAR w_saida.
+      MOVE-CORRESPONDING <fs_resultado> TO w_saida.
+      CLEAR: w_saida-val_total,
+             w_saida-val_total_v,
+             w_saida-qtd_total_v.
+      w_saida-num_categoria   = c_001.
+      w_saida-des_categ_geral = c_001_desc.
+      APPEND w_saida TO t_saida_aux.
+    ENDIF.
+
+*    if v_proc_100 eq abap_false.
+*      clear w_saida.
+*      move-corresponding <fs_resultado> to w_saida.
+*      clear: w_saida-val_total,
+*             w_saida-val_total_v,
+*             w_saida-qtd_total_v.
+*      w_saida-num_categoria   = c_100.
+*      w_saida-des_categ_geral = c_100_desc.
+*      append w_saida to t_saida_aux.
+*    endif.
+
+    PERFORM zf_linha_notproc USING v_proc_101 <fs_resultado> c_101 c_101_desc.
+    PERFORM zf_linha_notproc USING v_proc_102 <fs_resultado> c_102 c_102_desc.
+    PERFORM zf_linha_notproc USING v_proc_103 <fs_resultado> c_103 c_103_desc.
+    PERFORM zf_linha_notproc USING v_proc_104 <fs_resultado> c_104 c_104_desc.
+    PERFORM zf_linha_notproc USING v_proc_105 <fs_resultado> c_105 c_105_desc.
+    PERFORM zf_linha_notproc USING v_proc_106 <fs_resultado> c_106 c_106_desc.
+
+    IF v_proc_200 EQ abap_false.
+      CLEAR w_saida.
+      MOVE-CORRESPONDING <fs_resultado> TO w_saida.
+      CLEAR: w_saida-val_total,
+             w_saida-val_total_v,
+             w_saida-qtd_total_v.
+      w_saida-num_categoria   = c_200.
+      w_saida-des_categ_geral = c_200_desc.
+      APPEND w_saida TO t_saida_aux.
+    ENDIF.
+
+    IF v_proc_300 EQ abap_false.
+      CLEAR w_saida.
+      MOVE-CORRESPONDING <fs_resultado> TO w_saida.
+      CLEAR: w_saida-val_total,
+             w_saida-val_total_v,
+             w_saida-qtd_total_v.
+      w_saida-num_categoria   = c_300.
+      w_saida-des_categ_geral = c_300_desc.
+      APPEND w_saida TO t_saida_aux.
+    ENDIF.
+
+    " GPRADO - 07.01.15 - Cálculo da linha 250 - Não distribuídos
+    PERFORM zf_calcula_valor USING c_250 c_250_desc v_proc_250 v_wa_keph_mlcd <fs_resultado>.
+    " Adicionando o valor do 250 no 300.
+    CLEAR: v_tot_val_elem_01,
+           v_tot_val_elem_02,
+           v_tot_val_elem_03,
+           v_tot_val_elem_04,
+           v_tot_val_elem_05,
+           v_tot_val_elem_06,
+           v_tot_val_elem_07,
+           v_tot_val_elem_08,
+           v_tot_val_elem_09,
+           v_tot_val_elem_10,
+           v_tot_val_total.
+    LOOP AT t_saida_aux INTO w_saiaux WHERE num_categoria = '250'.
+      ADD: w_saiaux-val_elem_01  TO v_tot_val_elem_01,
+           w_saiaux-val_elem_02  TO v_tot_val_elem_02,
+           w_saiaux-val_elem_03  TO v_tot_val_elem_03,
+           w_saiaux-val_elem_04  TO v_tot_val_elem_04,
+           w_saiaux-val_elem_05  TO v_tot_val_elem_05,
+           w_saiaux-val_elem_06  TO v_tot_val_elem_06,
+           w_saiaux-val_elem_07  TO v_tot_val_elem_07,
+           w_saiaux-val_elem_08  TO v_tot_val_elem_08,
+           w_saiaux-val_elem_09  TO v_tot_val_elem_09,
+           w_saiaux-val_elem_10  TO v_tot_val_elem_10,
+           w_saiaux-val_total    TO v_tot_val_total.
+    ENDLOOP.
+    LOOP AT t_saida_aux INTO w_saiaux WHERE num_categoria = '300'.
+      ADD: v_tot_val_elem_01 TO w_saiaux-val_elem_01,
+           v_tot_val_elem_02 TO w_saiaux-val_elem_02,
+           v_tot_val_elem_03 TO w_saiaux-val_elem_03,
+           v_tot_val_elem_04 TO w_saiaux-val_elem_04,
+           v_tot_val_elem_05 TO w_saiaux-val_elem_05,
+           v_tot_val_elem_06 TO w_saiaux-val_elem_06,
+           v_tot_val_elem_07 TO w_saiaux-val_elem_07,
+           v_tot_val_elem_08 TO w_saiaux-val_elem_08,
+           v_tot_val_elem_09 TO w_saiaux-val_elem_09,
+           v_tot_val_elem_10 TO w_saiaux-val_elem_10,
+           v_tot_val_total   TO w_saiaux-val_total  .
+      MODIFY t_saida_aux FROM w_saiaux INDEX sy-tabix.
+    ENDLOOP.
+
+*    if v_proc_400 eq abap_false.
+*      clear w_saida.
+*      move-corresponding <fs_resultado> to w_saida.
+*      clear: w_saida-val_total,
+*             w_saida-val_total_v,
+*             w_saida-qtd_total_v.
+*      w_saida-num_categoria   = c_400.
+*      w_saida-des_categ_geral = c_400_desc.
+*      append w_saida to t_saida_aux.
+*    endif.
+
+    PERFORM zf_linha_notproc USING v_proc_401 <fs_resultado> c_401 c_401_desc.
+    PERFORM zf_linha_notproc USING v_proc_402 <fs_resultado> c_402 c_402_desc.
+    PERFORM zf_linha_notproc USING v_proc_403 <fs_resultado> c_403 c_403_desc.
+    PERFORM zf_linha_notproc USING v_proc_404 <fs_resultado> c_404 c_404_desc.
+    PERFORM zf_linha_notproc USING v_proc_405 <fs_resultado> c_405 c_405_desc.
+    PERFORM zf_linha_notproc USING v_proc_406 <fs_resultado> c_406 c_406_desc.
+    PERFORM zf_linha_notproc USING v_proc_407 <fs_resultado> c_407 c_407_desc.
+    PERFORM zf_linha_notproc USING v_proc_408 <fs_resultado> c_408 c_408_desc.
+    PERFORM zf_linha_notproc USING v_proc_409 <fs_resultado> c_409 c_409_desc.
+
+    IF v_proc_999 EQ abap_false.
+      CLEAR w_saida.
+      MOVE-CORRESPONDING <fs_resultado> TO w_saida.
+      CLEAR: w_saida-val_total,
+             w_saida-val_total_v,
+             w_saida-qtd_total_v.
+      w_saida-num_categoria   = c_999.
+      w_saida-des_categ_geral = c_999_desc.
+      APPEND w_saida TO t_saida_aux.
+    ENDIF.
+
+    " calcula os valores unitários
+    LOOP AT t_saida_aux ASSIGNING <fs_aux>.
+      IF <fs_aux>-menge IS NOT INITIAL.
+        <fs_aux>-val_unit_elem_01 = <fs_aux>-val_elem_01 / <fs_aux>-menge.
+        <fs_aux>-val_unit_elem_02 = <fs_aux>-val_elem_02 / <fs_aux>-menge.
+        <fs_aux>-val_unit_elem_03 = <fs_aux>-val_elem_03 / <fs_aux>-menge.
+        <fs_aux>-val_unit_elem_04 = <fs_aux>-val_elem_04 / <fs_aux>-menge.
+        <fs_aux>-val_unit_elem_05 = <fs_aux>-val_elem_05 / <fs_aux>-menge.
+        <fs_aux>-val_unit_elem_06 = <fs_aux>-val_elem_06 / <fs_aux>-menge.
+        <fs_aux>-val_unit_elem_07 = <fs_aux>-val_elem_07 / <fs_aux>-menge.
+        <fs_aux>-val_unit_elem_08 = <fs_aux>-val_elem_08 / <fs_aux>-menge.
+        <fs_aux>-val_unit_elem_09 = <fs_aux>-val_elem_09 / <fs_aux>-menge.
+        <fs_aux>-val_unit_elem_10 = <fs_aux>-val_elem_10 / <fs_aux>-menge.
+        <fs_aux>-val_unit_total   = <fs_aux>-val_total   / <fs_aux>-menge.
+      ELSE.
+        <fs_aux>-val_unit_elem_01 = <fs_aux>-val_elem_01.
+        <fs_aux>-val_unit_elem_02 = <fs_aux>-val_elem_02.
+        <fs_aux>-val_unit_elem_03 = <fs_aux>-val_elem_03.
+        <fs_aux>-val_unit_elem_04 = <fs_aux>-val_elem_04.
+        <fs_aux>-val_unit_elem_05 = <fs_aux>-val_elem_05.
+        <fs_aux>-val_unit_elem_06 = <fs_aux>-val_elem_06.
+        <fs_aux>-val_unit_elem_07 = <fs_aux>-val_elem_07.
+        <fs_aux>-val_unit_elem_08 = <fs_aux>-val_elem_08.
+        <fs_aux>-val_unit_elem_09 = <fs_aux>-val_elem_09.
+        <fs_aux>-val_unit_elem_10 = <fs_aux>-val_elem_10.
+        <fs_aux>-val_unit_total   = <fs_aux>-val_total  .
+      ENDIF.
+    ENDLOOP.
+
+    APPEND LINES OF t_saida_aux TO t_saida.
+
+  ENDLOOP.
+
+  DELETE t_saida WHERE num_categoria NOT IN s_num. ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+
+ENDFORM.                    " ZF_MONTA_VALORES
+
+*&---------------------------------------------------------------------*
+*&      Form  ZF_CALCULA_VALOR
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*      -->P_NUMERADOR   text
+*----------------------------------------------------------------------*
+FORM zf_calcula_valor  USING    value(p_numerador)
+                                value(p_descricao)
+                                value(p_zera_vals_cadastrais)
+                                p_wa        TYPE ccs01_keph_mlcd
+                                p_resultado TYPE ty_resultado.
+
+  DATA: v_data          TYPE dats.
+  DATA: v_data_processo TYPE dats.
+  DATA: w_aux LIKE LINE OF t_saida_aux.
+
+  CLEAR w_saida.
+  MOVE-CORRESPONDING p_resultado TO w_saida.
+  " valida se é necessário zerar valores cadastrais para não serem acumulados no collect.
+  IF p_zera_vals_cadastrais EQ abap_true.
+    CLEAR: w_saida-stprs,
+           w_saida-pvprs,
+           w_saida-peinh.
+  ENDIF.
+
+  w_saida-num_categoria   = p_numerador.
+  w_saida-des_categ_geral = p_descricao.
+
+  IF p_numerador = '250'.
+    LOOP AT t_saida_aux INTO w_aux.
+      CASE w_aux-num_categoria.
+        WHEN '001' OR '101' OR '102' OR '103' OR '104' OR '105' OR '106' OR '200' OR
+             '401' OR '402' OR '403' OR '404' OR '405' OR '406' OR '407' OR '408' OR
+             '409' OR '999'.
+          CASE w_aux-num_categoria.
+            WHEN '001' OR '101' OR '102' OR '103' OR '104' OR '105' OR '106' OR '200'.
+              MULTIPLY: w_aux-val_elem_01 BY -1,
+                        w_aux-val_elem_02 BY -1,
+                        w_aux-val_elem_03 BY -1,
+                        w_aux-val_elem_04 BY -1,
+                        w_aux-val_elem_05 BY -1,
+                        w_aux-val_elem_06 BY -1,
+                        w_aux-val_elem_07 BY -1,
+                        w_aux-val_elem_08 BY -1,
+                        w_aux-val_elem_09 BY -1,
+                        w_aux-val_elem_10 BY -1,
+                        w_aux-val_total   BY -1.
+          ENDCASE.
+
+          ADD: w_aux-val_elem_01  TO w_saida-val_elem_01,
+               w_aux-val_elem_02  TO w_saida-val_elem_02,
+               w_aux-val_elem_03  TO w_saida-val_elem_03,
+               w_aux-val_elem_04  TO w_saida-val_elem_04,
+               w_aux-val_elem_05  TO w_saida-val_elem_05,
+               w_aux-val_elem_06  TO w_saida-val_elem_06,
+               w_aux-val_elem_07  TO w_saida-val_elem_07,
+               w_aux-val_elem_08  TO w_saida-val_elem_08,
+               w_aux-val_elem_09  TO w_saida-val_elem_09,
+               w_aux-val_elem_10  TO w_saida-val_elem_10,
+               w_aux-val_total    TO w_saida-val_total.
+      ENDCASE.
+    ENDLOOP.
+    " checa se o valor total está na tolerância dos 3 centavos, senão limpa os valores
+    IF abs( w_saida-val_total ) <= ( 3 / 100 ).
+      CLEAR: w_saida-val_elem_01,
+             w_saida-val_elem_02,
+             w_saida-val_elem_03,
+             w_saida-val_elem_04,
+             w_saida-val_elem_05,
+             w_saida-val_elem_06,
+             w_saida-val_elem_07,
+             w_saida-val_elem_08,
+             w_saida-val_elem_09,
+             w_saida-val_elem_10,
+             w_saida-val_total.
+    ENDIF.
+  ELSE.
+    w_saida-menge           = p_wa-menge.
+    w_saida-val_elem_01     = p_wa-kst001.
+    w_saida-val_elem_02     = p_wa-kst002.
+    w_saida-val_elem_03     = p_wa-kst004.
+    w_saida-val_elem_04     = p_wa-kst006.
+    w_saida-val_elem_05     = p_wa-kst008.
+    w_saida-val_elem_06     = p_wa-kst010.
+    w_saida-val_elem_07     = p_wa-kst012.
+    w_saida-val_elem_08     = p_wa-kst014.
+    w_saida-val_elem_09     = p_wa-kst016.
+    w_saida-val_elem_10     = p_wa-kst018.
+
+    IF v_dom_material_produzido = 'S'.
+      w_saida-val_total = ( w_saida-val_elem_01 + w_saida-val_elem_02 +
+                            w_saida-val_elem_03 + w_saida-val_elem_04 +
+                            w_saida-val_elem_05 + w_saida-val_elem_06 +
+                            w_saida-val_elem_07 + w_saida-val_elem_08 +
+                            w_saida-val_elem_09 + w_saida-val_elem_10 ).
+    ELSE.
+      IF p_numerador = '001'.
+        " para linha 001, o valor será o do período mais recente ao período em processo
+        " ex: Em processo: 2014 08 - O valor deverá ser o de 2014 07 (ou o último atualizado)
+        " data do período - 1
+        CONCATENATE w_saida-bdatj w_saida-poper+1(2) '01' INTO v_data_processo.
+        CALL FUNCTION 'RP_CALC_DATE_IN_INTERVAL'
+          EXPORTING
+            date      = v_data_processo
+            days      = '00'
+            months    = '01'
+            signum    = '-'
+            years     = '00'
+          IMPORTING
+            calc_date = v_periodo_menos_1.
+
+        IF t_ckmlcr IS NOT INITIAL.
+          LOOP AT t_ckmlcr INTO w_ckmlcr.
+            CONCATENATE w_ckmlcr-bdatj w_ckmlcr-poper+1(2) '01' INTO v_data.
+            IF v_data <= v_periodo_menos_1.
+              w_saida-val_total = w_ckmlcr-salk3.
+              EXIT.
+            ENDIF.
+          ENDLOOP.
+        ENDIF.
+      ELSE.
+        "w_saida-val_total = p_resultado-val_total_v.
+        w_saida-val_total = v_val_medio_movel * w_saida-menge.
+      ENDIF.
+    ENDIF.
+
+  ENDIF.
+
+  COLLECT w_saida INTO t_saida_aux.
+
+ENDFORM.                    " ZF_CALCULA_VALOR
+
+*&---------------------------------------------------------------------*
+*&      Form  ZF_LINHA_NOTPROC
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*      -->P_V_PROC_101  text
+*      -->P_<FS_RESULTADO>  text
+*      -->P_C_101  text
+*      -->P_C_200_DESC  text
+*----------------------------------------------------------------------*
+FORM zf_linha_notproc  USING    p_v_proc
+                                p_fs_resultado TYPE ty_resultado
+                                p_c_numerador
+                                p_c_numerad_desc.
+
+  IF p_v_proc EQ abap_false.
+    CLEAR w_saida.
+    MOVE-CORRESPONDING p_fs_resultado TO w_saida.
+    CLEAR: w_saida-val_total,
+           w_saida-val_total_v,
+           w_saida-qtd_total_v.
+    w_saida-num_categoria   = p_c_numerador.
+    w_saida-des_categ_geral = p_c_numerad_desc.
+    APPEND w_saida TO t_saida_aux.
+  ENDIF.
+
+ENDFORM.                    " ZF_LINHA_NOTPROC
+
+
+*&---------------------------------------------------------------------*
+*&      Form  informa
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*      -->VALUE      text
+*      -->(P_OUT)    text
+*----------------------------------------------------------------------*
+FORM informa  USING    value(p_out)
+                       value(p_per).
+
+  IF p_per IS NOT INITIAL.
+    CALL FUNCTION 'SAPGUI_PROGRESS_INDICATOR'
+      EXPORTING
+        text       = p_out
+        percentage = p_per.
+  ELSE.
+    CALL FUNCTION 'SAPGUI_PROGRESS_INDICATOR'
+      EXPORTING
+        text = p_out.
+  ENDIF.
+
+ENDFORM.                    "informa
+
+*&---------------------------------------------------------------------*
+*&      Form  ZF_MONTA_SAIDA
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*  -->  p1        text
+*  <--  p2        text
+*----------------------------------------------------------------------*
+FORM zf_monta_saida .
+
+  DATA: v_desc_001 TYPE tckh1-txele,
+        v_desc_002 TYPE tckh1-txele,
+        v_desc_003 TYPE tckh1-txele,
+        v_desc_004 TYPE tckh1-txele,
+        v_desc_005 TYPE tckh1-txele,
+        v_desc_006 TYPE tckh1-txele,
+        v_desc_007 TYPE tckh1-txele,
+        v_desc_008 TYPE tckh1-txele,
+        v_desc_009 TYPE tckh1-txele,
+        v_desc_010 TYPE tckh1-txele.
+
+  DATA: v_desc_001_unit TYPE string,
+        v_desc_002_unit TYPE string,
+        v_desc_003_unit TYPE string,
+        v_desc_004_unit TYPE string,
+        v_desc_005_unit TYPE string,
+        v_desc_006_unit TYPE string,
+        v_desc_007_unit TYPE string,
+        v_desc_008_unit TYPE string,
+        v_desc_009_unit TYPE string,
+        v_desc_010_unit TYPE string.
+
+  PERFORM zf_read_element USING '001' CHANGING v_desc_001 v_desc_001_unit.
+  PERFORM zf_read_element USING '002' CHANGING v_desc_002 v_desc_002_unit.
+  PERFORM zf_read_element USING '003' CHANGING v_desc_003 v_desc_003_unit.
+  PERFORM zf_read_element USING '004' CHANGING v_desc_004 v_desc_004_unit.
+  PERFORM zf_read_element USING '005' CHANGING v_desc_005 v_desc_005_unit.
+  PERFORM zf_read_element USING '006' CHANGING v_desc_006 v_desc_006_unit.
+  PERFORM zf_read_element USING '007' CHANGING v_desc_007 v_desc_007_unit.
+  PERFORM zf_read_element USING '008' CHANGING v_desc_008 v_desc_008_unit.
+  PERFORM zf_read_element USING '009' CHANGING v_desc_009 v_desc_009_unit.
+  PERFORM zf_read_element USING '010' CHANGING v_desc_010 v_desc_010_unit.
+
+*  refresh fieldcatalog.
+  REFRESH t_fieldcat.
+  PERFORM zf_monta_fieldcat USING: 'BDATJ'            'Exercício'                 '',
+                                   'POPER'            'Período'                   '',
+                                   'BUKRS'            'Empresa'                   '',
+                                   'BWKEY'            'Planta'                    '',
+                                   'PRCTR'            'Centro de Lucro'           '',
+                                   'KOSTL'            'Centro de Custo'           '',
+                                   'MATNR'            'Material'                  '',
+                                   'BWTAR'            'Tipo de Avaliação'         '',
+                                   'MAKTX'            'Texto breve material'      '',
+                                   'MTART'            'Tipo de material'          '',
+                                   'STATUS'           'Status Material Ledger'    '',
+                                   'VPRSV'            'Controle de Preços'        '',
+                                   'MLAST'            'Determinação de Preços'    '',
+                                   'STPRS'            'Preço Padrão'              '',
+                                   'PVPRS'            'Preço Interno Periódico'   '',
+                                   'PEINH'            'Unidade de Preço'          '',
+                                   'NUM_CATEGORIA'    'Numerador Categorias'      '',
+                                   'DES_CATEG_GERAL'  'Categoria'                 '',
+                                   'MENGE'            'Quantidade'                '',
+                                   'MEINS_CHAR'       'UMB'                       '',
+                                   'VAL_TOTAL'        'Valor'                     '',
+                                   'WAERS'            'Moeda'                     '',
+                                   'PRODH'            'Hier.'                     '',
+                                   'DESPRODH'         'Tx.Hier.'                  '',
+                                   'PRODH2'           'Hier.2'                    '',
+                                   'DESPRODH2'        'Tx.Hier.2'                 '',
+                                   'MVGR1'            'Grp.1'                     '',
+                                   'DESMVGR1'         'Tx.Grp.1'                  '',
+                                   'MVGR2'            'Grp.2'                     '',
+                                   'DESMVGR2'         'Tx.Grp.2'                  '',
+                                   'MVGR3'            'Grp.3'                     '',
+                                   'DESMVGR3'         'Tx.Grp.3'                  '',
+                                   'MVGR4'            'Grp.4'                     '',
+                                   'DESMVGR4'         'Tx.Grp.4'                  '',
+                                   'MVGR5'            'Grp.5'                     '',
+                                   'DESMVGR5'         'Tx.Grp.5'                  '',
+                                   'J_3AVASG'         'SA Grp.'                   '',
+                                   'DESJ_3AVASG'      'Tx.SA Grp.'                '',
+                                   'DISPO'            'Pl.MRP'                    '',
+                                   'DSNAM'            'Tx.Pl.MRP'                 '',
+                                   'VAL_ELEM_01'      v_desc_001                  '',
+                                   'VAL_ELEM_02'      v_desc_002                  '',
+                                   'VAL_ELEM_03'      v_desc_003                  '',
+                                   'VAL_ELEM_04'      v_desc_004                  '',
+                                   'VAL_ELEM_05'      v_desc_005                  '',
+                                   'VAL_ELEM_06'      v_desc_006                  '',
+                                   'VAL_ELEM_07'      v_desc_007                  '',
+                                   'VAL_ELEM_08'      v_desc_008                  '',
+                                   'VAL_ELEM_09'      v_desc_009                  '',
+                                   'VAL_ELEM_10'      v_desc_010                  '',
+                                   'VAL_UNIT_ELEM_01' v_desc_001_unit             '',
+                                   'VAL_UNIT_ELEM_02' v_desc_002_unit             '',
+                                   'VAL_UNIT_ELEM_03' v_desc_003_unit             '',
+                                   'VAL_UNIT_ELEM_04' v_desc_004_unit             '',
+                                   'VAL_UNIT_ELEM_05' v_desc_005_unit             '',
+                                   'VAL_UNIT_ELEM_06' v_desc_006_unit             '',
+                                   'VAL_UNIT_ELEM_07' v_desc_007_unit             '',
+                                   'VAL_UNIT_ELEM_08' v_desc_008_unit             '',
+                                   'VAL_UNIT_ELEM_09' v_desc_009_unit             '',
+                                   'VAL_UNIT_ELEM_10' v_desc_010_unit             '',
+                                   'VAL_UNIT_TOTAL'   'Custo Unitário Total'      ''.
+  SORT t_saida BY bdatj poper bukrs bwkey matnr bwtar num_categoria.
+
+  IF sy-batch IS INITIAL.
+    CALL SCREEN 1100.
+  ELSE.
+    IF p_spoo = 'X'.
+      CALL SCREEN 1100.
+    ELSE.
+      PERFORM zf_gera_file_batch.
+    ENDIF.
+  ENDIF.
+ENDFORM.                    " ZF_MONTA_SAIDA
+
+*&---------------------------------------------------------------------*
+*&      Form  ZF_READ_ELEMENT
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*      -->P_ELEMT    text
+*      <--P_V_DESC   text
+*----------------------------------------------------------------------*
+FORM zf_read_element  USING    value(p_elemt)
+                      CHANGING p_v_desc
+                               p_v_desc_unit.
+  CLEAR: w_tckh3, p_v_desc, p_v_desc_unit.
+  READ TABLE t_tckh3 INTO w_tckh3 WITH KEY elemt = p_elemt.
+  IF sy-subrc = 0.
+    p_v_desc = w_tckh3-txele.
+  ENDIF.
+  CONCATENATE 'Unitário' p_v_desc INTO p_v_desc_unit SEPARATED BY space.
+ENDFORM.                    " ZF_READ_ELEMENT
+
+*&---------------------------------------------------------------------*
+*&      Form  zf_monta_fieldcat
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*      -->P_FIELDNAME  text
+*      -->P_SELTEXT    text
+*      -->P_HOTSPOT    text
+*----------------------------------------------------------------------*
+FORM zf_monta_fieldcat USING p_fieldname p_seltext p_hotspot.
+
+  IF sy-batch IS INITIAL.
+    CLEAR wa_fieldcat.
+    wa_fieldcat-fieldname = p_fieldname.
+    wa_fieldcat-scrtext_l = p_seltext.
+    wa_fieldcat-hotspot   = p_hotspot.
+    IF p_fieldname NP '*PRODH*' AND p_fieldname NP '*AVASG*' AND p_fieldname NP '*MVGR1*'.
+      wa_fieldcat-no_zero   = 'X'.
+    ENDIF.
+    APPEND wa_fieldcat TO t_fieldcat.
+  ELSE.
+    IF p_spoo EQ 'X'.
+      CLEAR wa_fieldcat.
+      wa_fieldcat-fieldname = p_fieldname.
+      wa_fieldcat-scrtext_l = p_seltext.
+      wa_fieldcat-hotspot   = p_hotspot.
+      IF p_fieldname NP '*PRODH*' AND p_fieldname NP '*AVASG*' AND p_fieldname NP '*MVGR1*'.
+        wa_fieldcat-no_zero   = 'X'.
+      ENDIF.
+      APPEND wa_fieldcat TO t_fieldcat.
+    ELSE.
+      CONCATENATE p_seltext ';' gv_cabecalho INTO gv_cabecalho.
+    ENDIF.
+  ENDIF.
+
+ENDFORM.                    "zf_monta_fieldcat
+
+*&---------------------------------------------------------------------*
+*&      Form  zf_display_alv
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+FORM zf_display_alv.
+
+  DATA repid LIKE sy-repid.
+
+  layout-zebra      = 'X'.
+  layout-col_opt    = 'X'.
+  layout-sel_mode   = 'A'.
+  layout-cwidth_opt = 'X'.
+
+  gs_variant-report   = sy-repid.
+  gs_variant-username = sy-uname.
+  IF p_vari IS NOT INITIAL.
+    gs_variant-variant = p_vari.
+  ENDIF.
+
+  repid = sy-repid.
+
+  IF grid IS INITIAL.
+    CREATE OBJECT grid
+      EXPORTING
+        i_parent = cc_container.
+    grid->set_table_for_first_display(
+      EXPORTING
+        is_layout                     = layout
+        it_toolbar_excluding          = it_fun
+        is_variant                    = gs_variant
+        i_save                        = 'A'
+      CHANGING
+        it_fieldcatalog               = t_fieldcat
+        it_outtab                     = t_saida[]
+      EXCEPTIONS
+        invalid_parameter_combination = 1
+        program_error                 = 2
+        too_many_lines                = 3
+        OTHERS                        = 4 ).
+  ELSE.
+    grid->set_frontend_layout( is_layout = layout ).
+    grid->refresh_table_display( ).
+  ENDIF.
+
+ENDFORM.                    "zf_display_alv
+*&---------------------------------------------------------------------*
+*&      Form  ZF_SELECT_VARI
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*  -->  p1        text
+*  <--  p2        text
+*----------------------------------------------------------------------*
+FORM zf_select_vari .
+  DATA: vex_variant TYPE disvariant,
+        vim_variant TYPE disvariant,
+        v_exit      TYPE c.
+
+  vex_variant-report   = sy-repid.
+  vex_variant-username = sy-uname.
+
+  CALL FUNCTION 'REUSE_ALV_VARIANT_F4'
+    EXPORTING
+      is_variant    = vex_variant
+      i_save        = 'A'
+    IMPORTING
+      e_exit        = v_exit
+      es_variant    = vim_variant
+    EXCEPTIONS
+      not_found     = 1
+      program_error = 2
+      OTHERS        = 3.
+  IF sy-subrc <> 0.
+* Implement suitable error handling here
+  ELSE.
+    IF v_exit EQ space.
+      p_vari = vim_variant-variant.
+    ENDIF.
+  ENDIF.
+ENDFORM.                    " ZF_SELECT_VARI
+
+*&---------------------------------------------------------------------*
+*&      Form  ZF_GERA_FILE_BATCH
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*  -->  p1        text
+*  <--  p2        text
+*----------------------------------------------------------------------*
+FORM zf_gera_file_batch .
+
+  DATA: lv_path TYPE file VALUE '/home/sap/diversos',
+        lv_filename TYPE file.
+
+  DATA: ls_saida LIKE LINE OF t_saida.
+  DATA: ls_saida_s TYPE ty_resultado_s.
+
+  DATA: lv_c TYPE c LENGTH 30.
+
+  DEFINE formata.
+    lv_c = &1.
+    replace all occurrences of '.' in lv_c with ','.
+    &1 = lv_c.
+    condense &1 no-gaps.
+  END-OF-DEFINITION.
+
+  DEFINE condense-nogaps.
+    condense &1 no-gaps.
+  END-OF-DEFINITION.
+
+  CONCATENATE lv_path '/' 'ZCO004_' sy-datum '_' sy-uzeit '_' sy-uname '.txt' INTO lv_filename.
+
+  OPEN DATASET lv_filename FOR OUTPUT IN TEXT MODE ENCODING NON-UNICODE.
+
+  IF sy-subrc = 0.
+    TRANSFER gv_cabecalho TO lv_filename.
+
+    LOOP AT t_saida INTO ls_saida.
+      MOVE-CORRESPONDING ls_saida TO ls_saida_s.
+
+      condense-nogaps: ls_saida_s-bdatj             ,
+                       ls_saida_s-poper             ,
+                       ls_saida_s-bukrs             ,
+                       ls_saida_s-bwkey             ,
+                       ls_saida_s-prctr             ,
+                       ls_saida_s-matnr             ,
+                       ls_saida_s-bwtar             ,
+                       ls_saida_s-maktx             ,
+                       ls_saida_s-mtart             ,
+                       ls_saida_s-status            ,
+                       ls_saida_s-vprsv             ,
+                       ls_saida_s-mlast             ,
+                       ls_saida_s-stprs             ,
+                       ls_saida_s-pvprs             ,
+                       ls_saida_s-peinh             ,
+                       ls_saida_s-num_categoria     ,
+                       ls_saida_s-des_categ_geral   ,
+                       ls_saida_s-menge             ,
+                       ls_saida_s-meins_char        ,
+                       ls_saida_s-val_total         ,
+                       ls_saida_s-waers             ,
+                       ls_saida_s-prodh             ,
+                       ls_saida_s-desprodh          ,
+                       ls_saida_s-prodh2            ,
+                       ls_saida_s-desprodh2         ,
+                       ls_saida_s-mvgr1             ,
+                       ls_saida_s-desmvgr1          ,
+                       ls_saida_s-j_3avasg          ,
+                       ls_saida_s-desj_3avasg       ,
+                       ls_saida_s-dispo             ,
+                       ls_saida_s-dsnam             ,
+                       ls_saida_s-val_elem_01       ,
+                       ls_saida_s-val_elem_02       ,
+                       ls_saida_s-val_elem_03       ,
+                       ls_saida_s-val_elem_04       ,
+                       ls_saida_s-val_elem_05       ,
+                       ls_saida_s-val_elem_06       ,
+                       ls_saida_s-val_elem_07       ,
+                       ls_saida_s-val_elem_08       ,
+                       ls_saida_s-val_elem_09       ,
+                       ls_saida_s-val_elem_10       ,
+                       ls_saida_s-val_unit_elem_01  ,
+                       ls_saida_s-val_unit_elem_02  ,
+                       ls_saida_s-val_unit_elem_03  ,
+                       ls_saida_s-val_unit_elem_04  ,
+                       ls_saida_s-val_unit_elem_05  ,
+                       ls_saida_s-val_unit_elem_06  ,
+                       ls_saida_s-val_unit_elem_07  ,
+                       ls_saida_s-val_unit_elem_08  ,
+                       ls_saida_s-val_unit_elem_09  ,
+                       ls_saida_s-val_unit_elem_10  ,
+                       ls_saida_s-val_unit_total.
+
+      formata: ls_saida_s-stprs            ,
+               ls_saida_s-pvprs            ,
+               ls_saida_s-menge            ,
+               ls_saida_s-val_total        ,
+               ls_saida_s-val_elem_01      ,
+               ls_saida_s-val_elem_02      ,
+               ls_saida_s-val_elem_03      ,
+               ls_saida_s-val_elem_04      ,
+               ls_saida_s-val_elem_05      ,
+               ls_saida_s-val_elem_06      ,
+               ls_saida_s-val_elem_07      ,
+               ls_saida_s-val_elem_08      ,
+               ls_saida_s-val_elem_09      ,
+               ls_saida_s-val_elem_10      ,
+               ls_saida_s-val_unit_elem_01 ,
+               ls_saida_s-val_unit_elem_02 ,
+               ls_saida_s-val_unit_elem_03 ,
+               ls_saida_s-val_unit_elem_04 ,
+               ls_saida_s-val_unit_elem_05 ,
+               ls_saida_s-val_unit_elem_06 ,
+               ls_saida_s-val_unit_elem_07 ,
+               ls_saida_s-val_unit_elem_08 ,
+               ls_saida_s-val_unit_elem_09 ,
+               ls_saida_s-val_unit_elem_10 ,
+               ls_saida_s-val_unit_total   .
+
+      CONCATENATE:
+                  ls_saida_s-bdatj
+                  ls_saida_s-poper
+                  ls_saida_s-bukrs
+                  ls_saida_s-bwkey
+                  ls_saida_s-prctr
+                  ls_saida_s-matnr
+                  ls_saida_s-bwtar
+                  ls_saida_s-maktx
+                  ls_saida_s-mtart
+                  ls_saida_s-status
+                  ls_saida_s-vprsv
+                  ls_saida_s-mlast
+                  ls_saida_s-stprs
+                  ls_saida_s-pvprs
+                  ls_saida_s-peinh
+                  ls_saida_s-num_categoria
+                  ls_saida_s-des_categ_geral
+                  ls_saida_s-menge
+                  ls_saida_s-meins_char
+                  ls_saida_s-val_total
+                  ls_saida_s-waers
+                  ls_saida_s-prodh
+                  ls_saida_s-desprodh
+                  ls_saida_s-prodh2
+                  ls_saida_s-desprodh2
+                  ls_saida_s-mvgr1
+                  ls_saida_s-desmvgr1
+                  ls_saida_s-j_3avasg
+                  ls_saida_s-desj_3avasg
+                  ls_saida_s-dispo
+                  ls_saida_s-dsnam
+                  ls_saida_s-val_elem_01
+                  ls_saida_s-val_elem_02
+                  ls_saida_s-val_elem_03
+                  ls_saida_s-val_elem_04
+                  ls_saida_s-val_elem_05
+                  ls_saida_s-val_elem_06
+                  ls_saida_s-val_elem_07
+                  ls_saida_s-val_elem_08
+                  ls_saida_s-val_elem_09
+                  ls_saida_s-val_elem_10
+                  ls_saida_s-val_unit_elem_01
+                  ls_saida_s-val_unit_elem_02
+                  ls_saida_s-val_unit_elem_03
+                  ls_saida_s-val_unit_elem_04
+                  ls_saida_s-val_unit_elem_05
+                  ls_saida_s-val_unit_elem_06
+                  ls_saida_s-val_unit_elem_07
+                  ls_saida_s-val_unit_elem_08
+                  ls_saida_s-val_unit_elem_09
+                  ls_saida_s-val_unit_elem_10
+                  ls_saida_s-val_unit_total
+                  INTO gv_linha SEPARATED BY ';'.
+
+      TRANSFER gv_linha TO lv_filename.
+
+    ENDLOOP.
+
+    CLOSE DATASET lv_filename.
+
+  ENDIF.
+
+ENDFORM.                    " ZF_GERA_FILE_BATCH

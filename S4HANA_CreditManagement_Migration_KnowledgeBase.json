@@ -1,0 +1,231 @@
+{
+  "metadata": {
+    "title": "Base de Conhecimento: Migração ECC Credit Management para S/4HANA",
+    "version": "1.0",
+    "date": "2026-04-06",
+    "description": "Guia completo para migração de FI-AR-CR para SAP Credit Management (FIN-FSCM-CR)"
+  },
+  "overview": {
+    "description": "A migração de FI-AR-CR para SAP Credit Management no S/4HANA não é apenas substituição de campos. Trata-se de uma reconstrução completa da aplicação.",
+    "key_changes": [
+      "Modelo de dados totalmente diferente",
+      "Dados mestres agora residem no Business Partner (BP)",
+      "Arquitetura mudou de KNKK/KNKA para UKMBP_CMS e UKMBP_CMS_SGM",
+      "Vários campos e lógicas são obsoletas e devem ser reimplementadas"
+    ]
+  },
+  "tables_obsolete": {
+    "main_tables": [
+      {
+        "ecc_table": "KNKK",
+        "description": "Customer Master Credit Management: Control Area Data",
+        "s4h_replacement": "UKMBP_CMS, UKMBP_CMS_SGM",
+        "notes": "Dados migrados para BP"
+      },
+      {
+        "ecc_table": "KNKA",
+        "description": "Customer Master Credit Management - Central Data",
+        "s4h_replacement": "UKMBP_CMS",
+        "notes": "Dados centrais agora no BP"
+      },
+      {
+        "ecc_table": "T042B",
+        "description": "Credit Management: Credit Representative Groups",
+        "s4h_replacement": "UKMBP_CMS (CREDIT_GROUP)",
+        "notes": "Obsoleto"
+      },
+      {
+        "ecc_table": "T042P",
+        "description": "Credit Management: Credit Representative",
+        "s4h_replacement": "UKMBP_CMS (Credit Analyst)",
+        "notes": "Obsoleto"
+      },
+      {
+        "ecc_table": "T691B",
+        "description": "Credit Management Groups",
+        "s4h_replacement": "UKMBP_CMS (CREDIT_GROUP)",
+        "notes": "Obsoleto"
+      }
+    ]
+  },
+  "tables_s4h": {
+    "master_data": [
+      "UKMBP_CMS - Credit Master Data for Partner",
+      "UKMBP_CMS_SGM - Master Data for Credit Account",
+      "UKMBP_VECTOR_IT - Credit Segment (Payment Behavior)"
+    ],
+    "transactions": [
+      "UKM_ITEM - Credit Management: Line Items",
+      "UKM_COMMITMENTS - Commitment Categories"
+    ],
+    "customizing": [
+      "UKMCOMM_TYPES - Liability Categories",
+      "UKMCRED_SGM0C - Segment Data",
+      "UKM_KKBER2SGM - Assignment of Credit Control Area to Credit Segment"
+    ]
+  },
+  "field_mapping": {
+    "knkk_to_ukmbp_cms_sgm": [
+      {"ecc_field": "KNKK-KNKLI", "s4h_field": "UKMBP_CMS-PARTNER", "description": "Credit Account → Business Partner"},
+      {"ecc_field": "KNKK-KLIMK", "s4h_field": "UKMBP_CMS_SGM-CREDIT_LIMIT", "description": "Credit Limit"},
+      {"ecc_field": "KNKK-CRBLB", "s4h_field": "UKMBP_CMS_SGM-XBLOCKED", "description": "Blocked by Credit Management"},
+      {"ecc_field": "KNKK-CTLPC", "s4h_field": "UKMBP_CMS-RISK_CLASS", "description": "Risk Category → Risk Class"},
+      {"ecc_field": "KNKK-GRUPP", "s4h_field": "UKMBP_CMS-CREDIT_GROUP", "description": "Customer Credit Group"},
+      {"ecc_field": "KNKK-KKBER", "s4h_field": "UKM_KKBER2SGM-KKBER", "description": "Credit Control Area"},
+      {"ecc_field": "KNKK-SAUFT", "s4h_field": "UKMBP_CMS_SGM-CREDIT_LIMIT + UKM_ITEM (type 100)", "description": "Total Sales for Credit Check"}
+    ]
+  },
+  "exposure_types": {
+    "old_ecc": [
+      {"type": "S066", "description": "Open Sales Orders"},
+      {"type": "S067", "description": "Open Deliveries"}
+    ],
+    "new_s4h": [
+      {"type": "100", "description": "Open Sales Orders not delivered/invoiced"},
+      {"type": "400", "description": "Open Deliveries not yet PGI"},
+      {"type": "500", "description": "Open Invoices not passed to accounting"},
+      {"type": "200", "description": "FI (Receivables) values"}
+    ]
+  },
+  "transactions": {
+    "still_available": [
+      {"ecc_tcode": "FD32", "s4h_tcode": "UKM_BP", "description": "Credit Account Master Data"},
+      {"ecc_tcode": "VKM1/VKM4", "s4h_tcode": "UKM_BP", "description": "Credit Blocked SD Documents"}
+    ],
+    "obsolete": [
+      {"tcode": "F.28", "description": "SD, FI: Recreation of Credit Data after Organizational Changes"},
+      {"tcode": "F.31", "description": "Credit Overview"},
+      {"tcode": "F.32", "description": "Customers With Missing Credit Data"},
+      {"tcode": "F.33", "description": "Credit Limit Overview"},
+      {"tcode": "F.34", "description": "Credit Limit Data Mass Change"},
+      {"tcode": "FCV1", "description": "Credit Management: Create A/R Summary"},
+      {"tcode": "FCV2", "description": "Delete A/R Summary Data"},
+      {"tcode": "FCV3", "description": "Credit Management: Early Warning List"},
+      {"tcode": "FD24", "description": "Credit Management Changes"},
+      {"tcode": "VKM2", "description": "Released SD Documents"},
+      {"tcode": "VKM3", "description": "Sales Documents"},
+      {"tcode": "VKM5", "description": "Deliveries"}
+    ]
+  },
+  "new_reports": [
+    {"tcode": "UKM_MALUS_DSP", "program": "UKM_MALUS_DISPLAY", "description": "Credit exposure list report"},
+    {"tcode": "UKM_MASS_DSP1", "program": "UKM_MASSDATA_DISPLAY", "description": "Credit profile report (BP)"},
+    {"tcode": "UKM_MASS_DSP2", "program": "UKM_MASSDATA_DISPLAY", "description": "Credit profile report (Segment)"},
+    {"tcode": "UKM_VECTORS", "program": "UKM_VECTOR_DELETE", "description": "Payment behavior summary"},
+    {"tcode": "UKM_MY_DCDS", "program": "ALV", "description": "Manage Documented Credit Decisions"},
+    {"tcode": "UKM_COMMITMENTS", "program": "UKM_MASSDATA_DISPLAY", "description": "Credit exposure by categories"},
+    {"tcode": "UKM_BP_DISPLAY", "program": "UKM_BP_DISPLAY", "description": "BP master data"},
+    {"tcode": "UKM_LOGS_DISPLAY", "program": "UKM_LOGS_DISPLAY", "description": "Credit check log display"},
+    {"tcode": "UKM_RVKRED07", "program": "UKM_RVKRED07", "description": "Correction report - actual run"},
+    {"tcode": "UKM_RVKRED77", "program": "UKM_RVKRED77", "description": "Correction report - simulation + actual"},
+    {"tcode": "UKM_RVKRED88", "program": "UKM_RVKRED88", "description": "Correction report - simulation only"}
+  ],
+  "search_patterns": {
+    "obsolete_tables": [
+      "SELECT * FROM KNKK",
+      "SELECT * FROM KNKA",
+      "SELECT * FROM T042B",
+      "SELECT * FROM T042P",
+      "SELECT * FROM T691B"
+    ],
+    "obsolete_fields": [
+      "KNKK-KKBER",
+      "KNKK-KNKLI",
+      "KNKK-KLIMK",
+      "KNKK-CRBLB",
+      "KNKK-CTLPC",
+      "KNKK-GRUPP",
+      "KNKK-SAUFT"
+    ],
+    "obsolete_transactions": [
+      "CALL TRANSACTION 'F.28'",
+      "CALL TRANSACTION 'F.31'",
+      "CALL TRANSACTION 'F.32'",
+      "CALL TRANSACTION 'F.33'",
+      "CALL TRANSACTION 'F.34'",
+      "CALL TRANSACTION 'FCV1'",
+      "CALL TRANSACTION 'FCV2'",
+      "CALL TRANSACTION 'FCV3'",
+      "CALL TRANSACTION 'FD24'",
+      "CALL TRANSACTION 'VKM2'",
+      "CALL TRANSACTION 'VKM3'",
+      "CALL TRANSACTION 'VKM5'"
+    ],
+    "obsolete_function_modules": [
+      "CREDITLIMIT_CHANGE",
+      "CREDIT_EXPOSURE_GET",
+      "CREDIT_RISK_ANALYSIS"
+    ]
+  },
+  "refactoring_strategy": {
+    "phase_1": {
+      "name": "Análise e Inventário",
+      "activities": [
+        "Executar SAP Fiori App 'Custom Code Migration' ou transações SCI/SCMON",
+        "Identificar programas Z que referenciam KNKK, KNKA, T042B, T042P, T691B",
+        "Documentar complexidade de cada programa"
+      ]
+    },
+    "phase_2": {
+      "name": "Mapeamento",
+      "activities": [
+        "LEITURA de KNKK → Ler UKMBP_CMS e UKMBP_CMS_SGM via BP API",
+        "LEITURA de KNKA → Ler UKMBP_CMS (dados centrais)",
+        "GRAVAÇÃO de KNKK → Usar FM CREDITLIMIT_CHANGE (compatibilidade)",
+        "Risk Category → Migrar para RISK_CLASS via BP",
+        "Credit limit → Usar CREDIT_LIMIT em UKMBP_CMS_SGM"
+      ]
+    },
+    "phase_3": {
+      "name": "Reimplementação",
+      "activities": [
+        "Atualizar para Business Partner API (BUP_BUPA_API ou CL_UKM_BP)",
+        "Usar novos módulos de função: UKM_BP_MAINTAIN, UKM_CREDITLIMIT_GET, UKM_EXPOSURE_GET",
+        "Implementar Documented Credit Decisions (DCD)",
+        "Utilizar Case Management (UKM_CASE) para liberações"
+      ]
+    }
+  },
+  "badi_user_exits": {
+    "available": [
+      {"name": "UKM_R3_ACTIVATE", "description": "Ativação de Credit Management"},
+      {"name": "UKM_FILL", "description": "Preenchimento de dados"},
+      {"name": "UKM_CHECK_RULE", "description": "Check Rules customizadas"}
+    ],
+    "needs_refactoring": [
+      {"name": "EXIT_SAPLKUKB_001", "description": "Credit Check User Exit"},
+      {"name": "EXIT_SAPLKUKB_002", "description": "Credit Limit Calculation"}
+    ]
+  },
+  "sap_notes": [
+    {"note": "2706489", "description": "Substituição de KNKK, KNKA, T024B, T024P, T691B"},
+    {"note": "2659692", "description": "Substituição para S066, S067 no S/4HANA"},
+    {"note": "2742707", "description": "Inconsistência de valores de compromisso"},
+    {"note": "2315269", "description": "Erros técnicos de web service em CM"},
+    {"note": "2576329", "description": "UKM_TRANSFER_VECTOR para Payment Behavior"},
+    {"note": "2573167", "description": "Total Receivables não visível em VKM1/VKM4"},
+    {"note": "2788718", "description": "Configuration checklist para FSCM-CM"}
+  ],
+  "configuration_required": [
+    "Ativar Role BP: Business Partner Role 'SAP Credit Management'",
+    "Configurar Documented Credit Decisions: Ativar BC Set UKMBP_DCD_CUST",
+    "Workflow: Configurar usuário SAP_WFRT",
+    "Credit Segment: Definir Credit Control Area para Credit Segment mapping",
+    "Risk Class: Reclassificar Risk Categories para Risk Classes"
+  ],
+  "code_examples": {
+    "reading_credit_data": {
+      "before": "SELECT SINGLE * FROM knkk WHERE knkli = lv_kunnr AND kkber = lv_kkber.",
+      "after": "CALL METHOD cl_ukm_bp=>get EXPORTING i_partner = lv_partner IMPORTING e_bp_data = ls_bp_data."
+    },
+    "getting_exposure": {
+      "description": "Obter exposição de crédito",
+      "code": "CALL FUNCTION 'UKM_COMMITMENTS_GET' EXPORTING i_partner = lv_partner IMPORTING et_commitments = lt_commitments."
+    }
+  },
+  "references": [
+    "SAP Help: Conversion of Credit Management to SAP S/4HANA",
+    "SAP Community: Simplification Item: SD / FIN Credit Management",
+    "SAP Simplification List: SAP S/4HANA 2023, 2021, 1809"
+  ]
+}

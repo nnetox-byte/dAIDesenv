@@ -1,0 +1,1070 @@
+*---------------------------------------------------------------------*
+*
+*                           LUPO
+*
+*---------------------------------------------------------------------*
+* Programa   : ZFI_CONCESSAO_FRANQUIAS_V2
+* Módulo     : FI
+* Propósito  : Relatório de Concessão Franquias (80 x 20)
+*---------------------------------------------------------------------*
+* Autor: GLIMA
+* Data : 06.12.2012
+*---------------------------------------------------------------------*
+* Última modificação:
+* Nº Request  Data      Modificado Por  Motivo
+* DEVK905839  30/04/13  Aneto/Decisiva  Ajuste de performance
+*                                       Copia do programa
+*                                       ZFI_CONCESSAO_FRANQUIA
+* DEVK905843  30/04/13  Aneto/Decisiva  Ajustes diversos
+* DEVK906491  06/06/13  Aneto/Decisiva  Ajustes Diversos
+* DEVK906597  12/06/13  Aneto/Decisiva  Ajustes Diversos
+*---------------------------------------------------------------------*
+
+REPORT  zfi_concessao_franquias_tot.
+
+*---------------------------------------------------------------------*
+* TYPE-POOLS                                                          *
+*---------------------------------------------------------------------*
+TYPE-POOLS: slis.
+
+* Grid
+DATA: ref_grid TYPE REF TO cl_gui_alv_grid.                 "#EC NEEDED
+
+*---------------------------------------------------------------------*
+* Tabelas                                                             *
+*---------------------------------------------------------------------*
+TABLES: vbrk, sscrfields.
+
+*---------------------------------------------------------------------*
+* TIPOS                                                               *
+*---------------------------------------------------------------------*
+TYPES: BEGIN OF ty_kna1,
+         kunnr TYPE kna1-kunnr,
+         name1 TYPE kna1-name1,
+         stcd1 TYPE kna1-stcd1,
+       END   OF ty_kna1,
+
+       BEGIN OF ty_vbrk,
+         fkart TYPE vbrk-fkart,
+         vbtyp TYPE vbrk-vbtyp,
+         knumv TYPE vbrk-knumv,
+         fkdat TYPE vbrk-fkdat,
+         kdgrp TYPE vbrk-kdgrp,
+         pltyp TYPE vbrk-pltyp,
+         netwr TYPE vbrk-netwr,
+         kunrg TYPE vbrk-kunrg,
+         vbeln TYPE j_1bnflin-refkey,
+         bukrs TYPE vbrk-bukrs,
+         gjahr TYPE bsid-gjahr,
+       END   OF ty_vbrk,
+
+       BEGIN OF ty_vbrp,
+         vbeln TYPE vbrp-vbeln,
+         skfbp TYPE vbrp-skfbp,
+       END   OF ty_vbrp,
+
+       BEGIN OF ty_konv,
+         knumv TYPE konv-knumv,
+         kawrt TYPE konv-kawrt,
+       END   OF ty_konv,
+
+       BEGIN OF ty_bsid,
+         kunnr TYPE bsid-kunnr,
+         belnr TYPE bsid-belnr,
+         buzei TYPE bsid-buzei,
+         dmbtr TYPE bsid-dmbtr,
+         zfbdt TYPE bsid-zfbdt,
+         zterm TYPE bsid-zterm,
+         zbd1t TYPE bsid-zbd1t,
+         bukrs TYPE bsid-bukrs,
+         gjahr TYPE bsid-gjahr,
+         xblnr TYPE bsid-xblnr,
+* JSAMPAIO - 07.04.2014 -> Ini.
+         vbeln TYPE bsid-vbeln,
+         x_dev TYPE c LENGTH 1,
+* JSAMPAIO - 07.04.2014 -> Fim.
+       END   OF ty_bsid,
+
+       BEGIN OF ty_nflin,
+         refkey TYPE j_1bnflin-refkey,
+         refitm TYPE j_1bnflin-refitm,
+         netwr  TYPE j_1bnflin-netwr ,
+         netfre TYPE j_1bnflin-netfre,
+         netdis TYPE j_1bnflin-netdis,
+       END   OF ty_nflin.
+
+**********************************************************************
+* ESHIMA - 12.03.2013
+**********************************************************************
+TYPES: BEGIN OF t_tax,
+         docnum TYPE j_1bnflin-docnum,
+         itmnum TYPE j_1bnflin-itmnum,
+         refkey TYPE j_1bnflin-refkey,
+         regio  TYPE j_1bnfdoc-regio,
+         taxval TYPE j_1bnfstx-taxval,
+       END OF t_tax.
+
+DATA: it_tax  TYPE STANDARD TABLE OF t_tax,
+      is_tax   TYPE t_tax.
+**********************************************************************
+
+*---------------------------------------------------------------------*
+* TABELAS INTERNAS                                                    *
+*---------------------------------------------------------------------*
+DATA: t_saida        TYPE TABLE OF zfi_80_20        ,       "#EC NEEDED
+      t_saida_tot    TYPE TABLE OF zfi_80_20_tot    ,
+      t_kna1         TYPE TABLE OF ty_kna1          ,
+      t_vbrk         TYPE TABLE OF ty_vbrk          ,
+      t_vbrk_aux     TYPE TABLE OF ty_vbrk          ,
+      t_fieldcat     TYPE slis_t_fieldcat_alv       ,
+      t_sort         TYPE TABLE OF slis_sortinfo_alv,
+      t_vbrp         TYPE TABLE OF ty_vbrp          ,
+      t_konv         TYPE TABLE OF ty_konv          ,
+      t_bsid         TYPE TABLE OF ty_bsid          ,
+      t_bsad         TYPE TABLE OF ty_bsid          ,
+      t_cliente_perc TYPE TABLE OF zfi_cliente_perc ,
+      t_80_20        TYPE TABLE OF zfi_80_20        ,
+      t_nflin        TYPE TABLE OF ty_nflin         ,
+      t_tfat_excecao TYPE TABLE OF zfi_tfat_excecao ,
+      t_cli_excecao  TYPE TABLE OF zfi_cli_excecao  .
+
+
+*---------------------------------------------------------------------*
+* RANGES                                                              *
+*---------------------------------------------------------------------*
+DATA: rg_vbtyp TYPE RANGE OF vbrk-vbtyp.                    "#EC NEEDED
+
+*---------------------------------------------------------------------*
+* ESTRURARAS                                                          *
+*---------------------------------------------------------------------*
+DATA: w_saida        TYPE zfi_80_20        ,                "#EC NEEDED
+      w_saida_tot    TYPE zfi_80_20_tot        ,
+      w_kna1         TYPE ty_kna1          ,
+      w_vbrk         TYPE ty_vbrk          ,
+      w_fieldcat     TYPE slis_fieldcat_alv,
+      w_vbtyp        LIKE LINE OF rg_vbtyp ,
+      w_sort         TYPE slis_sortinfo_alv,
+      w_vbrp         TYPE ty_vbrp          ,
+      w_konv         TYPE ty_konv          ,
+      w_bsid         TYPE ty_bsid          ,
+      w_bsad         TYPE ty_bsid          ,
+      w_cliente_perc TYPE zfi_cliente_perc ,
+      w_80_20        TYPE zfi_80_20        ,
+      w_nflin        TYPE ty_nflin         ,
+      w_cli_excecao  TYPE zfi_cli_excecao  ,
+      w_tfat_excecao TYPE zfi_tfat_excecao .
+
+*---------------------------------------------------------------------*
+* VARIÁVEIS                                                           *
+*---------------------------------------------------------------------*
+DATA: v_lines TYPE sy-index,
+      go_ca   TYPE REF TO zcl_controle_acesso. "Controle de acesso.
+
+*---------------------------------------------------------------------*
+* CONSTANTES                                                          *
+*---------------------------------------------------------------------*
+CONSTANTS: c_x(1)         TYPE c          VALUE 'X',
+           c_m            TYPE vbrk-vbtyp VALUE 'M',
+           c_n            TYPE vbrk-vbtyp VALUE 'N',
+           c_o            TYPE vbrk-vbtyp VALUE 'O',
+           c_p            TYPE vbrk-vbtyp VALUE 'P',
+           c_i(1)         TYPE c          VALUE 'I',
+           c_eq(2)        TYPE c          VALUE 'EQ',
+           c_ctg_lista    TYPE vbrk-pltyp VALUE '20',"Ctg. Lista de Preço
+           c_ctg_lista47  TYPE vbrk-pltyp VALUE '47',"GPRADO-21.05.18 - Ctg. Lista de Preço 47
+*           c_ctg_lista21  TYPE vbrk-pltyp VALUE '21',"EFORTE-20.08.18 - Ctg. Lista de Preço 21 - EFORTE- RETIRAR 21 - 08/07/2020*
+           c_ctg_lista23  TYPE vbrk-pltyp VALUE '23',"EFORTE-28.08.18 - Ctg. Lista de Preço 23
+           c_ctg_lista24  TYPE vbrk-pltyp VALUE '24',"GPRADO - 13.11.18 - Lista de preço p/ Cartão de Crédito
+           c_ctg_lista27  TYPE vbrk-pltyp VALUE '27',"GPRADO - 13.11.18 - Lista de preço p/ Cartão de Crédito
+           c_cond         TYPE konv-kschl VALUE 'ZD00',
+           c_reb          TYPE vbrk-fkart VALUE 'REB',
+           c_zreb         TYPE vbrk-fkart VALUE 'ZREB',
+           c_fat(6)       TYPE c          VALUE 'Fatura',   "#EC NOTEXT
+           c_dev(9)       TYPE c          VALUE 'Devolução', "#EC NOTEXT
+           c_zgru         TYPE char04     VALUE 'ZGRU'.
+
+*---------------------------------------------------------------------*
+* TELA SELEÇÃO                                                        *
+*---------------------------------------------------------------------*
+SELECTION-SCREEN BEGIN OF BLOCK b1 WITH FRAME TITLE text-001.
+SELECTION-SCREEN SKIP.
+PARAMETER       p_bukrs  TYPE vbrk-bukrs OBLIGATORY.
+SELECT-OPTIONS: s_kunrg  FOR  vbrk-kunrg,                    "Cód. Cliente
+                s_fkdat  FOR  vbrk-fkdat.                    "Data Faturamento
+PARAMETERS p_kdgrp TYPE vbrk-kdgrp OBLIGATORY DEFAULT '06'. "Grupo de Clientes
+PARAMETERS p_perc  TYPE zfi_perc    DEFAULT 25.
+SELECTION-SCREEN SKIP.
+SELECTION-SCREEN END   OF BLOCK b1.
+* JSAMPAIO - 07.04.2014 -> Ini. - Ocultar os botões de manutenção.
+
+PARAMETERS: p_dw TYPE xfeld NO-DISPLAY. " GPRADO - 19.02.19
+
+*selection-screen skip.
+*selection-screen begin of block b2 with frame title text-025.
+*selection-screen begin of line.
+*selection-screen pushbutton (20) w_butt1  user-command but1.
+*selection-screen pushbutton (20) w_butt2  user-command but2.
+*selection-screen pushbutton (20) w_butt3  user-command but3.
+*selection-screen end of line.
+*selection-screen end   of block b2.
+
+* JSAMPAIO - 07.04.2014 -> Fim. - Ocultar os botões de manutenção.
+
+*---------------------------------------------------------------------*
+* INITIALIZATION                                                      *
+*---------------------------------------------------------------------*
+INITIALIZATION.
+
+  CREATE OBJECT go_ca.
+
+  PERFORM f_range.
+
+* Add displayed text string to buttons
+* JSAMPAIO - 07.04.2014 -> Ini. - Ocultar os botões de manutenção.
+
+*  w_butt1 = '% Cliente'.
+*  w_butt2 = 'Clientes'.
+*  w_butt3 = 'Tipo de Fatura'.
+
+* JSAMPAIO - 07.04.2014 -> Fim. - Ocultar os botões de manutenção.
+
+*---------------------------------------------------------------------*
+* SELECTION-SCREEN                                                    *
+*---------------------------------------------------------------------*
+AT SELECTION-SCREEN.
+
+* Check if buttons have been
+* JSAMPAIO - 07.04.2014 -> Ini. - Ocultar os botões de manutenção.
+
+*  if sscrfields-ucomm eq 'BUT1'.
+*    call function 'TEST_VIEW_MAINTANANCE'
+*      exporting
+*        im_view_name = 'ZFI_CLIENTE_PERC'.
+*  elseif sscrfields-ucomm eq 'BUT2'.
+*    call function 'TEST_VIEW_MAINTANANCE'
+*      exporting
+*        im_view_name = 'ZFI_CLI_EXCECAO'.
+*  elseif sscrfields-ucomm eq 'BUT3'.
+*    call function 'TEST_VIEW_MAINTANANCE'
+*      exporting
+*        im_view_name = 'ZFI_TFAT_EXCECAO'.
+*  else.
+
+  IF s_fkdat[] IS INITIAL.
+    MESSAGE e208(00) WITH text-023."Informe o período.
+  ENDIF.
+
+*  endif.
+
+* JSAMPAIO - 07.04.2014 -> Fim. - Ocultar os botões de manutenção.
+
+*---------------------------------------------------------------------*
+* Início Processamento                                                *
+*---------------------------------------------------------------------*
+START-OF-SELECTION.
+
+  IF p_bukrs IS INITIAL OR p_bukrs NOT IN go_ca->gs_acessos-tab_bukrs.
+    go_ca->msg_acesso_negado( 'BUKRS' ).
+    STOP.
+  ENDIF.
+
+  PERFORM: f_seleciona_dados,
+           f_trata_dados    .
+
+  IF p_dw IS INITIAL.
+    PERFORM:
+           f_monta_fieldcat ,
+           f_exibe_relatorio.
+  ELSE.
+    DATA: lv_valor LIKE w_saida_tot-total.
+    READ TABLE t_saida_tot INTO w_saida_tot INDEX 1.
+    lv_valor = w_saida_tot-total.
+    EXPORT lv_valor FROM lv_valor TO MEMORY ID 'Z_DW_8020'.
+  ENDIF.
+
+*&---------------------------------------------------------------------*
+*&      Form  F_SELECIONA_DADOS
+*&---------------------------------------------------------------------*
+FORM f_seleciona_dados.
+
+  PERFORM f_selecionar_faturas.
+
+  IF NOT t_vbrk[] IS INITIAL.
+
+    PERFORM: f_indicador_de_progresso USING text-036.
+
+*   Selecionar Itens da Fatura.
+    SELECT vbeln
+           skfbp
+      FROM vbrp INTO TABLE t_vbrp
+      FOR ALL ENTRIES IN t_vbrk
+     WHERE vbeln EQ t_vbrk-vbeln(10)
+       AND fkimg NE space.
+
+    PERFORM: f_indicador_de_progresso USING text-037.
+
+*   Selecionar Itens da NF.
+    SELECT refkey
+           refitm
+           netwr
+           netfre
+           netdis
+      FROM j_1bnflin
+      INTO TABLE t_nflin
+       FOR ALL ENTRIES IN t_vbrk
+     WHERE reftyp EQ 'BI' AND
+           refkey EQ t_vbrk-vbeln.
+
+    IF sy-subrc IS INITIAL.
+      SORT t_nflin BY refkey.
+      PERFORM f_remover_faturas_sem_nf.
+    ENDIF.
+
+    PERFORM: f_indicador_de_progresso USING text-038.
+
+    SELECT kunnr
+           belnr
+           buzei
+           dmbtr
+           zfbdt
+           zterm
+           zbd1t
+           bukrs
+           gjahr
+           xblnr
+      FROM bsid
+      INTO TABLE t_bsid
+       FOR ALL ENTRIES IN t_vbrk
+     WHERE kunnr EQ t_vbrk-kunrg AND
+           bukrs EQ t_vbrk-bukrs AND
+           gjahr EQ t_vbrk-gjahr AND
+           belnr EQ t_vbrk-vbeln(10).
+
+    PERFORM f_seleciona_titulo_compensados.
+
+    PERFORM: f_indicador_de_progresso USING text-040.
+
+*   Busca informações de Impostos para MG e RS.
+    SELECT lin~docnum
+           lin~itmnum
+           lin~refkey
+           doc~regio
+           stx~taxval
+      INTO CORRESPONDING FIELDS OF TABLE it_tax
+      FROM j_1bnflin AS lin
+      JOIN j_1bnfstx AS stx
+        ON lin~docnum EQ stx~docnum
+       AND lin~itmnum EQ stx~itmnum
+      JOIN j_1bnfdoc AS doc
+        ON doc~docnum EQ lin~docnum
+       FOR ALL ENTRIES IN t_vbrk
+     WHERE lin~reftyp EQ 'BI'
+       AND lin~refkey EQ t_vbrk-vbeln
+       AND stx~taxtyp EQ 'ICS3'.
+
+    DESCRIBE TABLE it_tax LINES v_lines.
+
+*   Somatorio dos valores.
+    LOOP AT it_tax INTO is_tax.
+      CHECK sy-tabix LE v_lines.
+      CLEAR is_tax-itmnum.
+      COLLECT is_tax INTO it_tax.
+    ENDLOOP.
+
+**********************************************************************
+
+    t_vbrk_aux[] = t_vbrk[].
+    SORT t_vbrk_aux BY kunrg.
+    DELETE ADJACENT DUPLICATES FROM t_vbrk_aux COMPARING kunrg.
+
+    PERFORM: f_indicador_de_progresso USING text-041.
+
+*   Selecionar Clientes que não devem ser processados (Exceção)
+    SELECT mandt kunnr name1
+      FROM zfi_cli_excecao
+      INTO TABLE t_cli_excecao
+       FOR ALL ENTRIES IN t_vbrk_aux
+     WHERE kunnr EQ t_vbrk_aux-kunrg.
+
+    IF sy-subrc EQ 0.
+      SORT t_cli_excecao BY kunnr.
+    ENDIF.
+
+*   Selecionar Nome e CNPJ do Cliente.
+    SELECT kunnr name1 stcd1
+      FROM kna1
+      INTO TABLE t_kna1
+       FOR ALL ENTRIES IN t_vbrk_aux
+     WHERE kunnr EQ t_vbrk_aux-kunrg.
+
+    IF sy-subrc IS INITIAL.
+
+      PERFORM: f_indicador_de_progresso USING text-042.
+
+*     Selecionar Percentual para Calculo de Concessão de Franquia.
+      SELECT *
+        FROM zfi_cliente_perc
+        INTO TABLE t_cliente_perc
+         FOR ALL ENTRIES IN t_kna1
+       WHERE kunnr EQ t_kna1-kunnr.
+    ENDIF.
+
+    SELECT *
+      FROM zfi_80_20
+      INTO TABLE t_80_20
+       FOR ALL ENTRIES IN t_vbrk
+     WHERE kunrg EQ t_vbrk-kunrg.
+
+    FREE: t_vbrk_aux.
+
+  ELSE.
+    if p_dw is initial.
+      MESSAGE e208(00) WITH text-008."Nenhuma Fatura/Devolução encontrada
+    endif.
+  ENDIF.
+
+ENDFORM.                    " F_SELECIONA_DADOS
+*&---------------------------------------------------------------------*
+*&      Form  F_TRATA_DADOS
+*&---------------------------------------------------------------------*
+FORM f_trata_dados.
+
+  DATA: l_cont(3)  TYPE n              ,
+        l_perc     TYPE numc3, "zfi_perc       ,
+        l_calc_liq TYPE j_1bnflin-netwr, "Calculo valor líquido
+        l_calc_but TYPE j_1bnflin-netwr. "Calculo valor bruto
+
+  SORT t_80_20        BY belnr  ASCENDING.
+  SORT t_nflin        BY refkey ASCENDING.
+  SORT t_bsid         BY kunnr  belnr ASCENDING.
+  SORT t_kna1         BY kunnr ASCENDING.
+  SORT t_cliente_perc BY kunnr ASCENDING.
+  SORT it_tax         BY itmnum refkey ASCENDING..
+
+  PERFORM: f_indicador_de_progresso USING text-043.
+
+  LOOP AT t_vbrk INTO w_vbrk.
+
+    CLEAR w_80_20.
+    READ TABLE t_80_20 INTO w_80_20
+      WITH KEY belnr = w_vbrk-vbeln BINARY SEARCH.          "#EC WARNOK
+
+*    check w_80_20-processado is initial. " desabilitado em 11.02.2016 JMANGOLINI
+
+    READ TABLE t_nflin
+      WITH KEY refkey = w_vbrk-vbeln BINARY SEARCH TRANSPORTING NO FIELDS.
+
+    LOOP AT t_nflin INTO w_nflin FROM sy-tabix.
+      IF w_nflin-refkey NE w_vbrk-vbeln.
+        EXIT.
+      ELSE.
+        w_saida-valor_bruto = w_saida-valor_bruto +
+                              w_nflin-netwr +
+                              w_nflin-netdis +
+                              w_nflin-netfre.
+
+        l_calc_liq = w_nflin-netwr + w_nflin-netdis + w_nflin-netfre.
+
+        w_saida-valor_liq = w_saida-valor_liq + l_calc_liq.
+      ENDIF.
+    ENDLOOP.
+
+    CLEAR w_bsid.
+    READ TABLE t_bsid
+      WITH KEY kunnr = w_vbrk-kunrg
+               belnr = w_vbrk-vbeln  BINARY SEARCH TRANSPORTING NO FIELDS. "#EC WARNOK
+
+*    check sy-subrc is initial. "JSAMPAIO - 07.04.2014.
+
+*    JSAMPAIO - 07.04.2014 -> Ini.
+    IF sy-subrc <> 0.
+      IF w_vbrk-fkart = 'REB'.
+        CLEAR w_bsid.
+        READ TABLE t_bsid
+          WITH KEY kunnr = w_vbrk-kunrg
+                   vbeln = w_vbrk-vbeln TRANSPORTING NO FIELDS. "#EC WARNOK
+        IF sy-subrc <> 0.
+          CONTINUE.
+        ENDIF.
+      ELSE.
+        CONTINUE.
+      ENDIF.
+    ENDIF.
+* JSAMPAIO - 07.04.2014 -> Fim.
+
+    LOOP AT t_bsid INTO w_bsid FROM sy-tabix.
+
+*- Cliente Exceção
+      CLEAR w_cli_excecao.
+      READ TABLE t_cli_excecao INTO w_cli_excecao
+       WITH KEY kunnr = w_bsid-kunnr BINARY SEARCH.
+
+      IF sy-subrc NE 0.
+
+*        if w_bsid-kunnr ne w_vbrk-kunrg or "JSAMPAIO - 07.04.2014.
+*           w_bsid-belnr ne w_vbrk-vbeln.
+*          clear l_cont.
+*          exit.
+*        else.
+
+* JSAMPAIO - 07.04.2014 -> Ini. Nova validação.
+        IF w_bsid-kunnr NE w_vbrk-kunrg OR
+                   ( ( w_bsid-belnr NE w_vbrk-vbeln AND w_bsid-x_dev = '' ) OR
+                     ( w_bsid-vbeln NE w_vbrk-vbeln AND w_bsid-x_dev = 'X')
+                   ).
+          CLEAR l_cont.
+          EXIT.
+        ELSE.
+* JSAMPAIO - 07.04.2014 -> Fim. - Nova validação.
+
+          l_cont = l_cont + 1.
+
+          w_saida-bukrs     = w_bsid-bukrs.
+          w_saida-gjahr     = w_bsid-gjahr.
+          w_saida-kunrg     = w_bsid-kunnr.
+          w_saida-belnr     = w_bsid-belnr.
+          w_saida-buzei     = w_bsid-buzei.
+          w_saida-dmbtr     = w_bsid-dmbtr.
+          w_saida-zfbdt     = w_vbrk-fkdat.
+          w_saida-zterm     = w_bsid-zterm.
+          w_saida-zbd1t     = w_bsid-zbd1t.
+          w_saida-xblnr     = w_bsid-xblnr.
+          w_saida-data_venc = w_bsid-zfbdt + w_bsid-zbd1t.
+
+          CLEAR w_kna1.
+          READ TABLE t_kna1 INTO w_kna1
+            WITH KEY kunnr = w_bsid-kunnr BINARY SEARCH.
+
+          IF sy-subrc IS INITIAL.
+            w_saida-name1 = w_kna1-name1.
+            w_saida-stcd1 = w_kna1-stcd1.
+
+*         Buscar Percentual por Cliente.
+            CLEAR w_cliente_perc.
+            READ TABLE t_cliente_perc INTO w_cliente_perc
+              WITH KEY kunnr = w_kna1-kunnr BINARY SEARCH.
+
+            IF sy-subrc IS INITIAL.
+              l_perc             = w_cliente_perc-percentual.
+              w_saida-percentual = w_cliente_perc-percentual.
+            ELSE.
+              l_perc             = p_perc.
+              w_saida-percentual = p_perc.
+            ENDIF.
+          ENDIF.
+
+          IF w_vbrk-fkart EQ c_reb OR w_vbrk-fkart EQ c_zreb.
+            w_saida-dmbtr       = w_saida-dmbtr * -1.
+            w_saida-valor_liq   = w_saida-valor_liq * -1.
+            w_saida-valor_bruto = w_saida-valor_bruto * -1.
+            w_saida-perc_result = w_saida-perc_result * -1.
+          ENDIF.
+
+          w_saida-perc_result = ( w_saida-valor_liq * l_perc ) / 100.
+
+          CASE w_vbrk-vbtyp.
+            WHEN c_m OR c_o.
+
+              IF w_vbrk-fkart EQ c_reb OR w_vbrk-fkart EQ c_zreb.
+                w_saida-tipo  = c_dev.
+                IF w_saida-dmbtr > 0.
+                  w_saida-dmbtr = w_saida-dmbtr * -1.
+                ENDIF.
+              ELSE.
+                w_saida-tipo = c_fat.
+              ENDIF.
+
+            WHEN c_n OR c_p.
+
+              w_saida-tipo  = c_dev.
+
+              IF w_saida-dmbtr > 0.
+                w_saida-dmbtr = w_saida-dmbtr * -1.
+              ENDIF.
+
+              IF w_saida-valor_liq GE 0.
+                w_saida-valor_liq   = w_saida-valor_liq * -1.
+                w_saida-perc_result = w_saida-perc_result * -1.
+              ENDIF.
+
+          ENDCASE.
+
+**********************************************************************
+* ESHIMA - 12.03.2013
+**********************************************************************
+*       Calcular Valor Bruto apenas uma vez.
+          IF l_cont EQ 1.
+            CLEAR is_tax.
+            READ TABLE it_tax INTO is_tax
+              WITH KEY itmnum = '000000'
+                       refkey = w_vbrk-vbeln BINARY SEARCH.
+
+            IF sy-subrc IS INITIAL.
+              w_saida-taxval = is_tax-taxval.
+              w_saida-regio  = is_tax-regio.
+              w_saida-valor_bruto = w_saida-valor_bruto + is_tax-taxval.
+            ENDIF.
+
+          ENDIF.
+**********************************************************************
+
+          APPEND w_saida TO t_saida.
+          CLEAR  w_saida.
+        ENDIF.
+
+      ENDIF.
+
+      CLEAR w_bsid.
+
+    ENDLOOP.
+
+    CLEAR w_vbrk.
+
+  ENDLOOP.
+
+  IF t_saida[] IS INITIAL.
+    MESSAGE i208(00) WITH 'Nenhum registro encontrado 8020'(022).
+  ELSE.
+    CLEAR w_saida_tot. REFRESH t_saida_tot.
+    LOOP AT t_saida INTO w_saida.
+      ADD: w_saida-dmbtr  TO w_saida_tot-dmbrt,
+           w_saida-taxval TO w_saida_tot-taxval.
+    ENDLOOP.
+    l_perc = p_perc.
+    w_saida_tot-total = w_saida_tot-dmbrt - w_saida_tot-taxval.
+    w_saida_tot-total = ( w_saida_tot-total * l_perc ) / 100.
+    APPEND w_saida_tot TO t_saida_tot.
+  ENDIF.
+
+ENDFORM.                    " F_TRATA_DADOS
+*&---------------------------------------------------------------------*
+*&      Form  F_MONTA_FIELDCAT
+*&---------------------------------------------------------------------*
+FORM f_monta_fieldcat.
+
+  FREE t_fieldcat.
+
+  PERFORM f_monta_t_fieldcat USING:
+**    'PROCESSADO'  'T_SAIDA'   text-021    space  space   space  space,
+**    'KUNRG'       'T_SAIDA'   text-002    c_x    space   space  'C',
+**    'NAME1'       'T_SAIDA'   text-003    space  space   space  space,
+**    'STCD1'       'T_SAIDA'   text-004    space  space   space  'C',
+**    'TIPO'        'T_SAIDA'   text-007    space  space   space  'C',
+**    'XBLNR'       'T_SAIDA'   text-024    space  space   space  'C',
+**    'BELNR'       'T_SAIDA'   text-005    space  space   space  'C',
+**    'BUZEI'       'T_SAIDA'   text-013    space  space   space  'C',
+    'DMBRT'       'T_SAIDA_TOT'   text-014    space  space   space  space,
+**    'ZFBDT'       'T_SAIDA'   text-015    space  space   space  'C',
+**    'ZTERM'       'T_SAIDA'   text-016    space  space   space  'C',
+**    'ZBD1T'       'T_SAIDA'   text-018    space  space   space  'C',
+**    'DATA_VENC'   'T_SAIDA'   text-017    space  space   space  'C',
+*   'VALOR_BRUTO' 'T_SAIDA'   text-012    space  space   space  ,
+*   'VALOR_LIQ'   'T_SAIDA'   text-006    space  space   space  ,
+*   'PERCENTUAL'  'T_SAIDA'   text-019    space  space   space  ,
+*   'PERC_RESULT' 'T_SAIDA'   text-010    space  space   space  ,
+    'TAXVAL'      'T_SAIDA_TOT'   text-t01    space  space   space  space, " ESHIMA.
+    'TOTAL'       'T_SAIDA_TOT'   text-t03    space  space   space  space.
+*    'REGIO'       'T_SAIDA'   text-t02    space  space   space  'C'. " ESHIMA.
+
+ENDFORM.                    " F_MONTA_FIELDCAT
+*&---------------------------------------------------------------------*
+*&      Form  F_EXIBE_RELATORIO
+*&---------------------------------------------------------------------*
+FORM f_exibe_relatorio.
+
+  DATA: l_layout TYPE slis_layout_alv,
+        l_repid  TYPE sy-repid       .
+
+  CHECK t_saida_tot[] IS NOT INITIAL.
+
+**  MODIFY zfi_80_20 FROM TABLE t_saida.
+**  IF sy-subrc IS INITIAL.
+**    COMMIT WORK.
+**  ENDIF.
+
+**  PERFORM f_sort.
+
+  l_layout-zebra             = c_x.
+  l_layout-colwidth_optimize = c_x.
+
+  l_repid = sy-repid.
+
+  CALL FUNCTION 'REUSE_ALV_GRID_DISPLAY'
+    EXPORTING
+      i_buffer_active          = 'X'
+      i_callback_program       = l_repid
+      i_callback_pf_status_set = slis_ev_pf_status_set
+      i_callback_user_command  = slis_ev_user_command
+      is_layout                = l_layout
+      it_fieldcat              = t_fieldcat[]
+*     it_sort                  = t_sort
+      i_save                   = 'A'
+    TABLES
+      t_outtab                 = t_saida_tot[]
+    EXCEPTIONS
+      OTHERS                   = 2.
+
+  IF sy-subrc NE 0.
+    MESSAGE e208(00) WITH text-011. "Erro ao gerar relatório
+  ENDIF.
+
+ENDFORM.                    " F_EXIBE_RELATORIO
+*&---------------------------------------------------------------------*
+*&      Form  PF_STATUS_SET
+*&---------------------------------------------------------------------*
+FORM pf_status_set USING rt_extab TYPE slis_t_extab.        "#EC CALLED
+  SET PF-STATUS 'GUI_001'.
+ENDFORM.                    "PF_STATUS_SET
+*&---------------------------------------------------------------------*
+*&      Form  USER_COMMAND
+*&---------------------------------------------------------------------*
+*&  --> R_UCOMM
+*&  --> RS_SELFIELD
+*&---------------------------------------------------------------------*
+FORM user_command USING r_ucomm     LIKE sy-ucomm           "#EC CALLED
+                        rs_selfield TYPE slis_selfield.     "#EC NEEDED
+
+  CASE r_ucomm.
+*- Duplo clique
+    WHEN '&IC1'.
+      IF rs_selfield-fieldname = 'BELNR'.
+        READ TABLE t_saida INTO w_saida INDEX rs_selfield-tabindex.
+        SET PARAMETER ID 'BLN' FIELD w_saida-belnr.
+        SET PARAMETER ID 'BUK' FIELD w_saida-bukrs.
+        SET PARAMETER ID 'GJR' FIELD w_saida-gjahr.
+        CALL TRANSACTION 'FB03' AND SKIP FIRST SCREEN.
+      ENDIF.
+    WHEN '&F03' OR '&F12' OR '&F15'.
+      LEAVE LIST-PROCESSING.
+    WHEN 'ATUALIZA'.
+      PERFORM f_atualiza_alv.
+    WHEN OTHERS.
+  ENDCASE.
+
+ENDFORM.                    "user_command
+*&---------------------------------------------------------------------*
+*&      Form  F_MONTA_T_FIELDCAT
+*&---------------------------------------------------------------------*
+FORM f_monta_t_fieldcat  USING p_field   TYPE  c
+                               p_tab     TYPE  c
+                               p_text    TYPE  c
+                               p_nozero  TYPE  c
+                               p_reftab  TYPE  c
+                               p_reffie  TYPE  c
+                               p_just    TYPE  c.
+
+  MOVE: p_field    TO w_fieldcat-fieldname    ,
+        p_tab      TO w_fieldcat-tabname      ,
+        p_text     TO w_fieldcat-reptext_ddic ,
+        p_nozero   TO w_fieldcat-no_zero      ,
+        p_reftab   TO w_fieldcat-ref_tabname  ,
+        p_reffie   TO w_fieldcat-ref_fieldname.
+
+  IF NOT p_just IS INITIAL.
+    MOVE  p_just TO w_fieldcat-just.
+  ENDIF.
+
+*  CASE p_field.
+*    WHEN 'VALOR_LIQ' OR 'VALOR_BRUTO' OR 'PERC_RESULT' OR 'TAXVAL' OR 'BRUST'.
+*      w_fieldcat-do_sum = c_x.
+*    WHEN 'PROCESSADO'.
+*      w_fieldcat-edit     = c_x.
+*      w_fieldcat-checkbox = c_x.
+*    WHEN 'BELNR'.
+*      w_fieldcat-hotspot  = c_x.
+*    WHEN OTHERS.
+*  ENDCASE.
+
+  APPEND w_fieldcat  TO  t_fieldcat.
+  CLEAR  w_fieldcat.
+
+ENDFORM.                    " F_MONTA_T_FIELDCAT
+*&---------------------------------------------------------------------*
+*&      Form  F_RANGE
+*&---------------------------------------------------------------------*
+*       Preenche Range
+*----------------------------------------------------------------------*
+FORM f_range.
+
+  w_vbtyp-sign   = c_i.
+  w_vbtyp-option = c_eq.
+  w_vbtyp-low    = c_m.
+  APPEND w_vbtyp TO rg_vbtyp.
+  CLEAR  w_vbtyp.
+
+  w_vbtyp-sign   = c_i.
+  w_vbtyp-option = c_eq.
+  w_vbtyp-low    = c_n.
+  APPEND w_vbtyp TO rg_vbtyp.
+  CLEAR  w_vbtyp.
+
+  w_vbtyp-sign   = c_i.
+  w_vbtyp-option = c_eq.
+  w_vbtyp-low    = c_o.
+  APPEND w_vbtyp TO rg_vbtyp.
+  CLEAR  w_vbtyp.
+
+  w_vbtyp-sign   = c_i.
+  w_vbtyp-option = c_eq.
+  w_vbtyp-low    = c_p.
+  APPEND w_vbtyp TO rg_vbtyp.
+  CLEAR  w_vbtyp.
+
+ENDFORM.                    " F_RANGE
+*&---------------------------------------------------------------------*
+*&      Form  F_SORT
+*&---------------------------------------------------------------------*
+FORM f_sort.
+
+  w_sort-fieldname = 'KUNRG'.
+  w_sort-subtot    = c_x. "Defini 'Cliente' com Subtotal
+
+  APPEND w_sort TO t_sort.
+  CLEAR  w_sort.
+
+ENDFORM.                    " F_SORT
+*&---------------------------------------------------------------------*
+*&      Form  F_ATUALIZA_ALV
+*&---------------------------------------------------------------------*
+FORM f_atualiza_alv.
+
+  IF ref_grid IS INITIAL.
+    CALL FUNCTION 'GET_GLOBALS_FROM_SLVC_FULLSCR'
+      IMPORTING
+        e_grid = ref_grid.
+  ENDIF.
+
+  IF NOT ref_grid IS INITIAL.
+    CALL METHOD ref_grid->check_changed_data.
+  ENDIF.
+
+  MODIFY zfi_80_20 FROM TABLE t_saida.
+  COMMIT WORK.
+
+ENDFORM.                    " F_ATUALIZA_ALV
+*&---------------------------------------------------------------------*
+*&      Form  F_SELECIONAR_FATURAS
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+FORM f_selecionar_faturas .
+
+  DATA: l_tabix TYPE sy-tabix.
+
+  PERFORM: f_indicador_de_progresso USING text-035.
+
+*   Selecionar tipo de fatura exceçao
+  SELECT mandt
+         fkart
+    FROM zfi_tfat_excecao
+    INTO TABLE t_tfat_excecao.
+
+  IF sy-subrc EQ 0.
+    SORT t_tfat_excecao BY fkart.
+  ENDIF.
+
+* Selecionar Faturas.
+  SELECT fkart
+         vbtyp
+         knumv
+         fkdat
+         kdgrp
+         pltyp
+         netwr
+         kunrg
+         vbeln
+         bukrs
+         gjahr
+    FROM vbrk
+    INTO TABLE t_vbrk
+   WHERE fkdat IN s_fkdat  AND
+         vbtyp IN rg_vbtyp AND
+         bukrs EQ p_bukrs.
+
+  IF sy-subrc EQ 0.
+    LOOP AT t_vbrk INTO w_vbrk.
+
+      l_tabix = sy-tabix.
+
+*- Tipo de fatura - Exceção
+      CLEAR w_tfat_excecao.
+      READ TABLE t_tfat_excecao INTO w_tfat_excecao
+      WITH KEY fkart = w_vbrk-fkart.
+
+*- Exceçao de faturas
+      IF sy-subrc EQ 0.
+        DELETE t_vbrk INDEX l_tabix.
+      ELSE.
+* Outros tipos de fatura
+*        IF w_vbrk-pltyp EQ c_ctg_lista AND w_vbrk-kunrg IN s_kunrg.
+        IF ( w_vbrk-pltyp EQ c_ctg_lista   OR w_vbrk-pltyp EQ c_ctg_lista47 OR
+             w_vbrk-pltyp EQ c_ctg_lista23 OR
+             w_vbrk-pltyp EQ c_ctg_lista24 OR w_vbrk-pltyp EQ c_ctg_lista27 ) AND w_vbrk-kunrg IN s_kunrg.
+          w_vbrk-gjahr = w_vbrk-fkdat(4).
+          MODIFY t_vbrk FROM w_vbrk INDEX l_tabix.
+        ELSE.
+          DELETE t_vbrk INDEX l_tabix.
+        ENDIF.
+      ENDIF.
+    ENDLOOP.
+  ENDIF.
+
+ENDFORM.                    " F_SELECIONAR_FATURAS
+*&---------------------------------------------------------------------*
+*&      Form  F_SELECIONA_TITULO_COMPENSADOS
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*  -->  p1        text
+*  <--  p2        text
+*----------------------------------------------------------------------*
+FORM f_seleciona_titulo_compensados .
+
+  PERFORM: f_indicador_de_progresso USING text-039.
+
+*   Busca na BSAD os registros processados na BSID.
+  SELECT kunnr " GPRADO - 19.02.19 - select copiado da ZFI001
+         belnr
+         buzei
+         dmbtr
+         zfbdt
+         zterm
+         zbd1t
+         bukrs
+         gjahr
+         xblnr
+         vbeln "JSAMPAIO - 02.04.2014
+    FROM bsad
+    INTO TABLE t_bsad
+     FOR ALL ENTRIES IN t_vbrk
+   WHERE bukrs EQ t_vbrk-bukrs AND
+         belnr EQ t_vbrk-vbeln(10) AND
+         gjahr EQ t_vbrk-gjahr AND
+         kunnr EQ t_vbrk-kunrg AND
+         blart IN ('RV','DR','DC').
+
+* JSAMPAIO - 02.04.2014 -> Ini.
+  SELECT kunnr
+         belnr
+         buzei
+         dmbtr
+         zfbdt
+         zterm
+         zbd1t
+         bukrs
+         gjahr
+         xblnr
+         vbeln
+    FROM bsad
+    APPENDING TABLE t_bsad
+     FOR ALL ENTRIES IN t_vbrk
+   WHERE bukrs EQ t_vbrk-bukrs AND
+         vbeln EQ t_vbrk-vbeln(10) AND
+         gjahr EQ t_vbrk-gjahr AND
+         kunnr EQ t_vbrk-kunrg AND
+         blart IN ('RV','DR','DC').
+
+**   Busca na BSAD os registros processados na BSID.
+*  SELECT kunnr
+*         belnr
+*         buzei
+*         dmbtr
+*         zfbdt
+*         zterm
+*         zbd1t
+*         bukrs
+*         gjahr
+*         xblnr
+*         vbeln "JSAMPAIO - 07.04.2014.
+*    FROM bsad
+*    INTO TABLE t_bsad
+*     FOR ALL ENTRIES IN t_vbrk
+*   WHERE bukrs EQ t_vbrk-bukrs AND
+*         belnr EQ t_vbrk-vbeln(10) AND
+*         gjahr EQ t_vbrk-gjahr AND
+*         kunnr EQ t_vbrk-kunrg.
+*
+** JSAMPAIO - 07.04.2014 -> Ini.
+*  SELECT kunnr
+*         belnr
+*         buzei
+*         dmbtr
+*         zfbdt
+*         zterm
+*         zbd1t
+*         bukrs
+*         gjahr
+*         xblnr
+*         vbeln
+*  FROM bsad
+*  APPENDING TABLE t_bsad
+*   FOR ALL ENTRIES IN t_vbrk
+* WHERE bukrs EQ t_vbrk-bukrs AND
+*       vbeln EQ t_vbrk-vbeln(10) AND
+*       gjahr EQ t_vbrk-gjahr AND
+*       kunnr EQ t_vbrk-kunrg.
+
+  SORT t_bsad BY kunnr belnr buzei vbeln ASCENDING.
+
+  DELETE ADJACENT DUPLICATES FROM t_bsad
+     COMPARING kunnr belnr buzei vbeln.
+
+*  if sy-subrc eq 0. "JSAMPAIO - 07.04.2014.
+  LOOP AT t_bsad INTO w_bsad.
+    APPEND w_bsad TO t_bsid.
+    CLEAR w_bsad.
+  ENDLOOP.
+*  endif.
+
+  LOOP AT t_bsid INTO w_bsid. "where kunnr = w_vbrk-kunrg
+    "and vbeln = w_vbrk-vbeln.
+    IF w_bsid-vbeln <> '' AND ( w_bsid-belnr <> w_bsid-vbeln ).
+      w_bsid-x_dev = 'X'.
+      MODIFY t_bsid FROM w_bsid INDEX sy-tabix.
+    ENDIF.
+
+  ENDLOOP.
+* JSAMPAIO - 07.04.2014 -> Fim.
+
+ENDFORM.                    " F_SELECIONA_TITULO_COMPENSADOS
+*&---------------------------------------------------------------------*
+*&      Form  f_indicador_de_progresso
+*&---------------------------------------------------------------------*
+*       Indicador de progresso
+*----------------------------------------------------------------------*
+*      -->P_TEXT     = Texto para exibição
+*----------------------------------------------------------------------*
+FORM f_indicador_de_progresso USING p_text TYPE any.
+
+  IF sy-batch IS INITIAL.
+    CALL FUNCTION 'PROGRESS_INDICATOR'
+      EXPORTING
+        i_text               = p_text
+        i_processed          = 1
+        i_total              = 10
+        i_output_immediately = 'X'.
+  ENDIF.
+
+ENDFORM.                    " F_INDICADOR_DE_PROGRESSO
+*&---------------------------------------------------------------------*
+*&      Form  F_REMOVER_FATURAS_SEM_NF
+*&---------------------------------------------------------------------*
+*       text
+*----------------------------------------------------------------------*
+*  -->  p1        text
+*  <--  p2        text
+*----------------------------------------------------------------------*
+FORM f_remover_faturas_sem_nf .
+
+  SORT t_vbrk BY vbeln ASCENDING.
+
+  LOOP AT t_nflin INTO w_nflin.
+    READ TABLE t_vbrk INTO w_vbrk
+    WITH KEY vbeln = w_nflin-refkey BINARY SEARCH.
+    IF sy-subrc NE 0.
+      DELETE t_vbrk INDEX sy-tabix.
+    ENDIF.
+    CLEAR w_nflin.
+  ENDLOOP.
+
+ENDFORM.                    " F_REMOVER_FATURAS_SEM_NF

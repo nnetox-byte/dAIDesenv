@@ -1,0 +1,5 @@
+Página de código ativa: 65001
+ECHO estÃ¡ desativado.
+user=neton pid=34836 ppid=13200 
+02/04/2026 13:50:16,07 "C:\Users\neton\Downloads\nwrfc750P_18-70002755\nwrfcsdk\bin" start rfcexec 
+02/04/2026 13:50:26,31 "C:\Users\neton\Downloads\nwrfc750P_18-70002755\nwrfcsdk\bin" end rfcexec 

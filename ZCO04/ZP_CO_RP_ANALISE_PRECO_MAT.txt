@@ -1,0 +1,441 @@
+*---------------------------------------------------------------------*
+*                           LUPO                                      *
+*---------------------------------------------------------------------*
+* Programa   : ZP_CO_RP_ANALISE_PRECO_MAT                             *
+* Módulo     : CO                                                     *
+* Propósito  : Análise de preço de material.                          *
+*---------------------------------------------------------------------*
+* Autor: Gustavo Prado                                                *
+* Data : 16.09.2014                                                   *
+*---------------------------------------------------------------------*
+* Última modificação:                                                 *
+* Nº Request  Data      Modificado Por  Motivo                        *
+*                                                                     *
+*---------------------------------------------------------------------*
+
+REPORT  zp_co_rp_analise_preco_mat.
+
+*---------------------------------------------------------------------*
+* TABLES                                                              *
+*---------------------------------------------------------------------*
+TABLES: t001k,
+        mseg,
+        marc,
+        mara,
+        mbew,
+        mlkey,
+        mvke,
+        crco.
+
+*---------------------------------------------------------------------*
+* TYPE-POOLS                                                          *
+*---------------------------------------------------------------------*
+
+************************************************************************
+* Tipos
+************************************************************************
+TYPES:
+       BEGIN OF ty_empmat,
+         bukrs TYPE t001k-bukrs,
+         bwkey TYPE mbew-bwkey,
+         prctr TYPE marc-prctr,
+         matnr TYPE mara-matnr,
+         bwtar TYPE mbew-bwtar,
+         maktx TYPE makt-maktx,
+         mtart TYPE mara-mtart,
+         mlast TYPE mbew-mlast,
+         meins TYPE mara-meins,
+         waers TYPE t001-waers,
+         kaln1 TYPE mbew-kaln1,
+         altsl TYPE marc-altsl,
+         kostl TYPE crco-kostl,
+       END OF ty_empmat,
+
+       BEGIN OF ty_custo_mat,
+         kalnr  TYPE ckmlcr-kalnr ,
+         bdatj  TYPE ckmlcr-bdatj ,
+         poper  TYPE ckmlcr-poper ,
+         untper TYPE ckmlcr-untper,
+         curtp  TYPE ckmlcr-curtp ,
+         vprsv  TYPE ckmlcr-vprsv ,
+         stprs  TYPE ckmlcr-stprs ,
+         pvprs  TYPE ckmlcr-pvprs ,
+         peinh  TYPE ckmlcr-peinh ,
+         salk3  TYPE ckmlcr-salk3 ,
+         status TYPE ckmlpp-status,
+         lbkum  TYPE ckmlpp-lbkum ,
+       END OF ty_custo_mat,
+
+       BEGIN OF ty_tckh3,
+         elemt  TYPE tckh3-elemt,
+         el_hv  TYPE tckh3-el_hv,
+         txele  TYPE tckh1-txele,
+       END OF ty_tckh3,
+
+       BEGIN OF ty_ckmlcr,
+         kalnr   TYPE ckmlcr-kalnr ,
+         bdatj   TYPE ckmlcr-bdatj ,
+         poper   TYPE ckmlcr-poper ,
+         untper  TYPE ckmlcr-untper,
+         curtp   TYPE ckmlcr-curtp ,
+         salk3   TYPE ckmlcr-salk3 ,
+       END OF ty_ckmlcr,
+
+       BEGIN OF ty_resultado,
+         bdatj            TYPE mlkey-bdatj  ,  " Exercício
+         poper            TYPE mlkey-poper  ,  " Período
+         bukrs            TYPE t001k-bukrs  ,  " Empresa
+         bwkey            TYPE mbew-bwkey   ,  " Planta
+         prctr            TYPE marc-prctr   ,  " Centro de lucro
+         kostl            TYPE crco-kostl   ,  " Centro de  custo
+         matnr            TYPE mara-matnr   ,  " Material
+         bwtar            TYPE mbew-bwtar   ,  " Tipo de avaliação
+         maktx            TYPE makt-maktx   ,  " Texto breve do material
+         mtart            TYPE mara-mtart   ,  " Tipo de material
+         status           TYPE ckmlpp-status,  " Status Material Ledger
+         vprsv            TYPE ckmlcr-vprsv ,  " Controle de preços
+         mlast            TYPE mbew-mlast   ,  " Determinação de preço
+         stprs            TYPE ckmlcr-stprs ,  " Preço padrão
+         pvprs            TYPE ckmlcr-pvprs ,  " Preço Interno Periódico
+         peinh            TYPE ckmlcr-peinh ,  " Unidade de preço
+         num_categoria    TYPE c LENGTH 3   ,  " Numerador das categorias
+         des_categ_geral  TYPE c LENGTH 60  ,  " Descrição da categoria geral
+         menge            TYPE mseg-menge   ,  " Quantidade
+         meins_mara       TYPE mara-meins   ,  " Unidade de medida/mestre de materiais
+         meins_char       TYPE string       ,  " Unidade de medida convertida
+         val_total        TYPE zel_valor_4dec, " Valor total
+         waers            TYPE t001-waers   ,  " Moeda da empresa
+         prodh            TYPE mvke-prodh   ,  " Hierarquia          " GPRADO - 21.04.21 - Dados de hierarquia
+         desprodh         TYPE zzdesprodh   ,  " Texto da Hierarquia " GPRADO - 21.04.21 - Dados de hierarquia
+         prodh2           TYPE mvke-prodh   ,  " Hierarquia2          "">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         desprodh2        TYPE zzdesprodh   ,  " Texto da Hierarquia2 "">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         mvgr1            TYPE mvke-mvgr1   ,
+         desmvgr1         TYPE zzdesmvgr1   ,
+         mvgr2            TYPE mvke-mvgr2   , ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         desmvgr2         TYPE zzdesmvgr2   , ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         mvgr3            TYPE mvke-mvgr3   , ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         desmvgr3         TYPE zzdesmvgr3   , ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         mvgr4            TYPE mvke-mvgr4   , ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         desmvgr4         TYPE zzdesmvgr4   , ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         mvgr5            TYPE mvke-mvgr5   , ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         desmvgr5         TYPE zzdesmvgr5   , ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         j_3avasg         TYPE mvke-j_3avasg,
+         desj_3avasg      TYPE zzdesj_3avasg,
+         dispo            TYPE marc-dispo   ,
+         dsnam            TYPE t024d-dsnam  ,
+         val_elem_01      TYPE zel_valor_4dec, " Valor do elemento de custo 01
+         val_elem_02      TYPE zel_valor_4dec, " Valor do elemento de custo 02
+         val_elem_03      TYPE zel_valor_4dec, " Valor do elemento de custo 03
+         val_elem_04      TYPE zel_valor_4dec, " Valor do elemento de custo 04
+         val_elem_05      TYPE zel_valor_4dec, " Valor do elemento de custo 05
+         val_elem_06      TYPE zel_valor_4dec, " Valor do elemento de custo 06
+         val_elem_07      TYPE zel_valor_4dec, " Valor do elemento de custo 07
+         val_elem_08      TYPE zel_valor_4dec, " Valor do elemento de custo 08
+         val_elem_09      TYPE zel_valor_4dec, " Valor do elemento de custo 09
+         val_elem_10      TYPE zel_valor_4dec, " Valor do elemento de custo 10
+         val_unit_elem_01 TYPE zel_valor_4dec, " Valor unitário do elemento de custo 01
+         val_unit_elem_02 TYPE zel_valor_4dec, " Valor unitário do elemento de custo 02
+         val_unit_elem_03 TYPE zel_valor_4dec, " Valor unitário do elemento de custo 03
+         val_unit_elem_04 TYPE zel_valor_4dec, " Valor unitário do elemento de custo 04
+         val_unit_elem_05 TYPE zel_valor_4dec, " Valor unitário do elemento de custo 05
+         val_unit_elem_06 TYPE zel_valor_4dec, " Valor unitário do elemento de custo 06
+         val_unit_elem_07 TYPE zel_valor_4dec, " Valor unitário do elemento de custo 07
+         val_unit_elem_08 TYPE zel_valor_4dec, " Valor unitário do elemento de custo 08
+         val_unit_elem_09 TYPE zel_valor_4dec, " Valor unitário do elemento de custo 09
+         val_unit_elem_10 TYPE zel_valor_4dec, " Valor unitário do elemento de custo 10
+         val_unit_total   TYPE zel_valor_4dec, " Valor unitário total
+         kaln1_mbew       TYPE mbew-kaln1    , " Nº do cálculo de custos do material/MBEW
+         val_total_v      TYPE zel_valor_4dec, " Valor total (Médio móvel)
+         qtd_total_v      TYPE zel_quantidade_4dec ,   " Quantidade (Médio móvel)
+       END OF ty_resultado,
+
+       BEGIN OF ty_resultado_s,
+         bdatj            TYPE string, " Exercício
+         poper            TYPE string, " Período
+         bukrs            TYPE string, " Empresa
+         bwkey            TYPE string, " Planta
+         prctr            TYPE string, " Centro de lucro
+         matnr            TYPE string, " Material
+         bwtar            TYPE string, " Tipo de avaliação
+         maktx            TYPE string, " Texto breve do material
+         mtart            TYPE string, " Tipo de material
+         status           TYPE string, " Status Material Ledger
+         vprsv            TYPE string, " Controle de preços
+         mlast            TYPE string, " Determinação de preço
+         stprs            TYPE string, " Preço padrão
+         pvprs            TYPE string, " Preço Interno Periódico
+         peinh            TYPE string, " Unidade de preço
+         num_categoria    TYPE string, " Numerador das categorias
+         des_categ_geral  TYPE string, " Descrição da categoria geral
+         menge            TYPE string, " Quantidade
+         meins_mara       TYPE string, " Unidade de medida/mestre de materiais
+         meins_char       TYPE string, " Unidade de medida convertida
+         val_total        TYPE string, " Valor total
+         waers            TYPE string, " Moeda da empresa
+         prodh            TYPE string ,
+         desprodh         TYPE string ,
+         prodh2           TYPE string , ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         desprodh2        TYPE string , ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         mvgr1            TYPE string,
+         desmvgr1         TYPE string,
+         mvgr2            TYPE string, ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         desmvgr2         TYPE string, ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         mvgr3            TYPE string, ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         desmvgr3         TYPE string, ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         mvgr4            TYPE string, ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         desmvgr4         TYPE string, ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         mvgr5            TYPE string, ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         desmvgr5         TYPE string, ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+         j_3avasg         TYPE string,
+         desj_3avasg      TYPE string,
+         dispo            TYPE string,
+         dsnam            TYPE string,
+         val_elem_01      TYPE string, " Valor do elemento de custo 01
+         val_elem_02      TYPE string, " Valor do elemento de custo 02
+         val_elem_03      TYPE string, " Valor do elemento de custo 03
+         val_elem_04      TYPE string, " Valor do elemento de custo 04
+         val_elem_05      TYPE string, " Valor do elemento de custo 05
+         val_elem_06      TYPE string, " Valor do elemento de custo 06
+         val_elem_07      TYPE string, " Valor do elemento de custo 07
+         val_elem_08      TYPE string, " Valor do elemento de custo 08
+         val_elem_09      TYPE string, " Valor do elemento de custo 09
+         val_elem_10      TYPE string, " Valor do elemento de custo 10
+         val_unit_elem_01 TYPE string, " Valor unitário do elemento de custo 01
+         val_unit_elem_02 TYPE string, " Valor unitário do elemento de custo 02
+         val_unit_elem_03 TYPE string, " Valor unitário do elemento de custo 03
+         val_unit_elem_04 TYPE string, " Valor unitário do elemento de custo 04
+         val_unit_elem_05 TYPE string, " Valor unitário do elemento de custo 05
+         val_unit_elem_06 TYPE string, " Valor unitário do elemento de custo 06
+         val_unit_elem_07 TYPE string, " Valor unitário do elemento de custo 07
+         val_unit_elem_08 TYPE string, " Valor unitário do elemento de custo 08
+         val_unit_elem_09 TYPE string, " Valor unitário do elemento de custo 09
+         val_unit_elem_10 TYPE string, " Valor unitário do elemento de custo 10
+         val_unit_total   TYPE string, " Valor unitário total
+         kaln1_mbew       TYPE string, " Nº do cálculo de custos do material/MBEW
+         val_total_v      TYPE string, " Valor total (Médio móvel)
+         qtd_total_v      TYPE string, " Quantidade (Médio móvel)
+       END OF ty_resultado_s.
+">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+TYPES: BEGIN OF ty_num_categoria,
+  num_categoria TYPE zco_num_categoria,
+  END OF ty_num_categoria.
+"<<END - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+
+************************************************************************
+* Estruturas
+************************************************************************
+DATA: w_empmat    TYPE ty_empmat,
+      w_custo_mat TYPE ty_custo_mat,
+      w_tckh3     TYPE ty_tckh3,
+      w_resultado TYPE ty_resultado,
+      w_saida     TYPE ty_resultado,
+      w_num_categoria TYPE ty_num_categoria, ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+      w_ckmlcr    TYPE ty_ckmlcr.
+
+************************************************************************
+* Tabelas Internas
+************************************************************************
+DATA: t_empmat    TYPE TABLE OF ty_empmat,
+      t_custo_mat TYPE TABLE OF ty_custo_mat,
+      t_tckh3     TYPE TABLE OF ty_tckh3,
+      t_resultado TYPE TABLE OF ty_resultado,
+      t_saida     TYPE TABLE OF ty_resultado,
+      t_saida_aux TYPE TABLE OF ty_resultado,
+      t_num_categoria TYPE TABLE OF ty_num_categoria, ">>BEGIN - Ajuste ZCO004 - #42659- Novos campos - 18/02/26
+      t_ckmlcr    TYPE TABLE OF ty_ckmlcr.
+
+************************************************************************
+* Constantes
+************************************************************************
+CONSTANTS: c_001 TYPE c LENGTH 3 VALUE '001',
+           c_100 TYPE c LENGTH 3 VALUE '100',
+           c_101 TYPE c LENGTH 3 VALUE '101',
+           c_102 TYPE c LENGTH 3 VALUE '102',
+           c_103 TYPE c LENGTH 3 VALUE '103',
+           c_104 TYPE c LENGTH 3 VALUE '104',
+           c_105 TYPE c LENGTH 3 VALUE '105',
+           c_106 TYPE c LENGTH 3 VALUE '106',
+           c_200 TYPE c LENGTH 3 VALUE '200',
+           c_250 TYPE c LENGTH 3 VALUE '250',
+           c_300 TYPE c LENGTH 3 VALUE '300',
+           c_400 TYPE c LENGTH 3 VALUE '400',
+           c_401 TYPE c LENGTH 3 VALUE '401',
+           c_402 TYPE c LENGTH 3 VALUE '402',
+           c_403 TYPE c LENGTH 3 VALUE '403',
+           c_404 TYPE c LENGTH 3 VALUE '404',
+           c_405 TYPE c LENGTH 3 VALUE '405',
+           c_406 TYPE c LENGTH 3 VALUE '406',
+           c_407 TYPE c LENGTH 3 VALUE '407',
+           c_408 TYPE c LENGTH 3 VALUE '408',
+           c_409 TYPE c LENGTH 3 VALUE '409',
+           c_999 TYPE c LENGTH 3 VALUE '999',
+
+           c_001_desc TYPE c LENGTH 20 VALUE 'Estoque inicial',
+           c_100_desc TYPE c LENGTH 20 VALUE 'Entradas',
+           c_101_desc TYPE c LENGTH 20 VALUE 'Entradas/Suprimento',
+           c_102_desc TYPE c LENGTH 20 VALUE 'Entradas/Pedido',
+           c_103_desc TYPE c LENGTH 20 VALUE 'Entradas/Produção',
+           c_104_desc TYPE c LENGTH 25 VALUE 'Entradas/Subcontratação',
+           c_105_desc TYPE c LENGTH 40 VALUE 'Entradas/Transferência de estoque',
+           c_106_desc TYPE c LENGTH 40 VALUE 'Entradas/Transferência de material',
+           c_200_desc TYPE c LENGTH 25 VALUE 'Outras entradas/consumos',
+           c_250_desc TYPE c LENGTH 25 VALUE 'Não distribuídos',
+           c_300_desc TYPE c LENGTH 20 VALUE 'Estoque acumulado',
+           c_400_desc TYPE c LENGTH 20 VALUE 'Consumo',
+           c_401_desc TYPE c LENGTH 20 VALUE 'Consumo/Consumo',
+           c_402_desc TYPE c LENGTH 50 VALUE 'Consumo/Consumo para ordens de um nível',
+           c_403_desc TYPE c LENGTH 20 VALUE 'Consumo/Produção',
+           c_404_desc TYPE c LENGTH 30 VALUE 'Consumo/Centro de custo',
+           c_405_desc TYPE c LENGTH 30 VALUE 'Consumo/Subcontratação',
+           c_406_desc TYPE c LENGTH 35 VALUE 'Consumo/Transferência de estoque',
+           c_407_desc TYPE c LENGTH 40 VALUE 'Consumo/Transferência de material',
+           c_408_desc TYPE c LENGTH 30 VALUE 'Consumo/WIP produção',
+           c_409_desc TYPE c LENGTH 30 VALUE 'Consumo/Não alocado',
+           c_999_desc TYPE c LENGTH 20 VALUE 'Estoque final'.
+
+************************************************************************
+* Variaveis Globais
+************************************************************************
+DATA: v_exercicio_atual        TYPE mlkey-bdatj ,
+      v_periodo_atual          TYPE mlkey-poper ,
+      v_dom_material_produzido TYPE c LENGTH 3  ,
+      v_val_medio_movel        TYPE zel_valor_4dec,
+      v_menge	                 TYPE zel_quantidade_4dec,
+      v_val_total	             TYPE zel_valor_4dec,
+      v_val_elem_01            TYPE zel_valor_4dec,
+      v_val_elem_02            TYPE zel_valor_4dec,
+      v_val_elem_03            TYPE zel_valor_4dec,
+      v_val_elem_04            TYPE zel_valor_4dec,
+      v_val_elem_05            TYPE zel_valor_4dec,
+      v_val_elem_06            TYPE zel_valor_4dec,
+      v_val_elem_07            TYPE zel_valor_4dec,
+      v_val_elem_08            TYPE zel_valor_4dec,
+      v_val_elem_09            TYPE zel_valor_4dec,
+      v_val_elem_10            TYPE zel_valor_4dec,
+      v_val_unit_elem_01       TYPE zel_valor_4dec,
+      v_val_unit_elem_02       TYPE zel_valor_4dec,
+      v_val_unit_elem_03       TYPE zel_valor_4dec,
+      v_val_unit_elem_04       TYPE zel_valor_4dec,
+      v_val_unit_elem_05       TYPE zel_valor_4dec,
+      v_val_unit_elem_06       TYPE zel_valor_4dec,
+      v_val_unit_elem_07       TYPE zel_valor_4dec,
+      v_val_unit_elem_08       TYPE zel_valor_4dec,
+      v_val_unit_elem_09       TYPE zel_valor_4dec,
+      v_val_unit_elem_10       TYPE zel_valor_4dec,
+      v_val_unit_total         TYPE zel_valor_4dec,
+      v_exercicio_anterior     TYPE mlkey-bdatj ,
+      v_periodo_anterior       TYPE mlkey-poper ,
+      v_periodo_menos_1        TYPE dats.
+
+************************************************************************
+* Ranges
+************************************************************************
+RANGES: r_periodo FOR mara-datab.
+
+************************************************************************
+* Variáveis para o ALV
+************************************************************************
+DATA: fieldcatalog TYPE slis_t_fieldcat_alv WITH HEADER LINE,
+      gd_layout    TYPE slis_layout_alv,
+      gd_repid     TYPE sy-repid,
+      g_save       TYPE c VALUE 'X',
+      g_variant    TYPE disvariant,
+      gx_variant   TYPE disvariant,
+      g_exit       TYPE c,
+      g_sort       TYPE slis_t_sortinfo_alv WITH HEADER LINE.
+
+************************************************************************
+* Variáveis para o ALV - OO
+************************************************************************
+DATA: t_fieldcat      TYPE lvc_t_fcat,
+      wa_fieldcat     TYPE lvc_s_fcat  ,
+      wa_layout       TYPE slis_layout_alv    ,
+      wa_grid_set     TYPE lvc_s_glay         ,
+      grid            TYPE REF TO cl_gui_alv_grid,
+      cc_container    TYPE REF TO cl_gui_container,
+      g_editor        TYPE REF TO cl_gui_textedit,
+      gr_text         TYPE REF TO cl_gui_custom_container,
+      gs_variant      TYPE disvariant.
+
+DATA:   layout        TYPE lvc_s_layo,
+        it_fun        TYPE ui_functions.
+
+DATA:   go_ca         TYPE REF TO zcl_controle_acesso.
+
+DATA: gv_cabecalho TYPE string. " GPRADO - 08.09.20
+DATA: gv_linha     TYPE string. " GPRADO - 08.09.20
+
+*----------------------------------------------------------------------*
+* Parâmetros de Seleção
+*----------------------------------------------------------------------*
+SELECTION-SCREEN BEGIN OF BLOCK b1 WITH FRAME TITLE text-001.
+PARAMETERS:     p_kokrs TYPE csks-kokrs OBLIGATORY DEFAULT 'LUPO'. " Area de contabilidade de custos
+SELECT-OPTIONS: s_bukrs FOR t001k-bukrs,                           " Empresa
+                s_werks FOR mseg-werks,                            " Planta
+                s_prctr FOR marc-prctr,                            " Centro de Lucro
+                s_kostl FOR crco-kostl,                            " Centro de Custo
+                s_matnr FOR mara-matnr,                            " Material
+                s_bwtar FOR mbew-bwtar,                            " Tipo de Avaliação
+                s_mtart FOR mara-mtart.                            " Tipo de Material
+PARAMETERS:     p_datde TYPE mlkey-bdatj OBLIGATORY,               " Exercício De
+                p_popde TYPE mlkey-poper OBLIGATORY,               " Período de
+                p_datat TYPE mlkey-bdatj OBLIGATORY,               " Exercício Até
+                p_popat TYPE mlkey-poper OBLIGATORY.               " Período Até
+SELECT-OPTIONS: s_matpr FOR mara-mtart.                            " Tipo de material produtivo
+SELECT-OPTIONS: s_prodh2 FOR mvke-prodh.
+SELECT-OPTIONS: s_num FOR w_num_categoria-num_categoria.
+SELECT-OPTIONS: s_mvgr1 FOR mvke-mvgr1.
+SELECT-OPTIONS: s_mvgr2 FOR mvke-mvgr2.
+SELECT-OPTIONS: s_mvgr3 FOR mvke-mvgr3.
+SELECT-OPTIONS: s_mvgr4 FOR mvke-mvgr4.
+SELECT-OPTIONS: s_mvgr5 FOR mvke-mvgr5.
+
+
+SELECTION-SCREEN SKIP.
+
+SELECTION-SCREEN BEGIN OF BLOCK b2 WITH FRAME TITLE text-002.
+PARAMETERS: p_vari TYPE slis_vari.
+SELECTION-SCREEN END OF BLOCK b2.
+
+SELECTION-SCREEN BEGIN OF BLOCK b3 WITH FRAME TITLE text-003.
+PARAMETERS: p_spoo TYPE xfeld RADIOBUTTON GROUP rg1 DEFAULT 'X',
+            p_file TYPE xfeld RADIOBUTTON GROUP rg1.
+SELECTION-SCREEN END OF BLOCK b3.
+
+SELECTION-SCREEN END OF BLOCK b1.
+
+INCLUDE: zp_co_rp_analise_preco_mat_f01,
+         zp_co_rp_analise_preco_mat_o01,
+         zp_co_rp_analise_preco_mat_i01.
+
+*----------------------------------------------------------------------*
+* Processamento
+*----------------------------------------------------------------------*
+INITIALIZATION.
+  CREATE OBJECT go_ca.
+  PERFORM zf_inicializa_parameters.
+
+AT SELECTION-SCREEN ON VALUE-REQUEST FOR p_vari.
+  PERFORM zf_select_vari.
+
+START-OF-SELECTION.
+  PERFORM informa USING 'Validando campos obrigatórios...' 0.
+  PERFORM zf_valida_obrigatorios.
+
+  PERFORM informa USING 'Inicializando variáveis...' 0.
+  PERFORM zf_inicializa_variaveis.
+
+  PERFORM informa USING 'Montando períodos...' 0.
+  PERFORM zf_monta_range_periodos.
+
+  PERFORM informa USING 'Selecionando dados da base...' 0.
+  PERFORM zf_seleciona_dados.
+
+  PERFORM informa USING 'Montando tabela de processamento...' 0.
+  PERFORM zf_processa_dados.
+
+  PERFORM informa USING 'Calculando valores...' 0.
+  PERFORM zf_monta_valores.
+
+  PERFORM informa USING 'Montando saída do relatório...' 0.
+  PERFORM zf_monta_saida.

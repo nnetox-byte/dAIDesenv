@@ -1,0 +1,60 @@
+{
+  "global": {
+    "files": "/**/*.prog.abap",
+    "skipGeneratedGatewayClasses": true,
+    "skipGeneratedPersistentClasses": true,
+    "skipGeneratedFunctionGroups": true
+  },
+  "dependencies": [],
+  "syntax": {
+    "version": "v755",
+    "errorNamespace": "^Z",
+    "globalConstants": [
+        "CX_STATIC_CHECK",
+        "CX_ROOT",
+        "CX_ABAP_MESSAGE_ERROR",
+        "IF_T100_MESSAGE",
+        "IF_OO_ADT_CLASSRUN",
+        "CX_SY_ILLEGAL_ARGUMENT",
+        "CX_SY_OPEN_SQL_DB",
+        "CX_SY_ITAB_LINE_NOT_FOUND",
+        "CL_DEMO_OUTPUT",
+        "CL_SALV_TABLE",
+        "ABAP_BOOL",
+        "ABAP_TRUE",
+        "ABAP_FALSE"
+    ],
+    "globalMacros": []
+  },
+  "rules": {
+    "parser_error": true,
+    "unknown_types": { "severity": "Warning" },
+    "check_syntax": { "severity": "Warning" },
+    "obsolete_statement": true,
+    "sql_escape_host_variables": {
+      "severity": "Error"
+    },
+    "comma_allowed": true,
+    "sql_value_conversion": true,
+    "select_add_order_by": {
+        "severity": "Warning"
+    },
+    "method_length": {
+      "maxLines": 100,
+      "severity": "Warning"
+    },
+    "naming_conventions": {
+      "class": "^ZC(L|X)_",
+      "interface": "^ZIF_",
+      "severity": "Warning"
+    },
+    "indentation": {
+      "severity": "Error",
+      "ignoreFree": true
+    },
+    "newline_between_methods": true,
+    "no_public_attributes": {
+        "severity": "Warning"
+    }
+  }
+}

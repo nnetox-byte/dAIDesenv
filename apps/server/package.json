@@ -1,0 +1,46 @@
+{
+  "name": "@daidesenv/server",
+  "version": "1.0.0",
+  "description": "dAIDesenv MCP Server — SAP AI Integration",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "http": "tsx watch src/http-server.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "start:http": "node dist/http-server.js",
+    "lint": "eslint src --ext .ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@abaplint/core": "^2.118.8",
+    "@anthropic-ai/sdk": "^0.20.0",
+    "@google/generative-ai": "^0.24.1",
+    "@hono/node-server": "^1.8.0",
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "@supabase/supabase-js": "^2.39.0",
+    "bcryptjs": "^2.4.3",
+    "docx": "^9.6.1",
+    "dotenv": "^16.4.1",
+    "file-saver": "^2.0.5",
+    "hono": "^4.0.0",
+    "jose": "^5.2.0",
+    "node-rfc": "^3.3.1",
+    "openai": "^4.26.0",
+    "undici": "^8.0.0",
+    "winston": "^3.11.0",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^20.11.5",
+    "@typescript-eslint/eslint-plugin": "^6.19.0",
+    "@typescript-eslint/parser": "^6.19.0",
+    "eslint": "^8.56.0",
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.3",
+    "vitest": "^1.2.0"
+  }
+}

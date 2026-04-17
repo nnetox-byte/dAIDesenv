@@ -1,0 +1,17 @@
+﻿--- AUTO-HEALING VALIDATION TEST ---
+[32minfo[39m: [abap_validator] Loaded custom abaplint.json {"timestamp":"2026-04-06T22:20:43.489Z"}
+CRITICAL ERRORS FOUND:
+- Line 200: [check_syntax] Component "matnr" not found in structure
+- Line 201: [check_syntax] Component "j_3asize" not found in structure
+
+WARNINGS FOUND:
+- Line 102: [afs_manual_migration] AVISO: Campo AFS legado 'J_3ASIZE' detectado. Migra├º├úo manual obrigat├│ria ÔåÆ SGT_SCAT. Depende do Segmentation Scenario ID configurado no sistema ÔÇö n├úo h├í valor universal
+- Line 117: [afs_manual_migration] AVISO: Campo AFS legado 'J_3ASIZE' detectado. Migra├º├úo manual obrigat├│ria ÔåÆ SGT_SCAT. Depende do Segmentation Scenario ID configurado no sistema ÔÇö n├úo h├í valor universal
+- Line 146: [afs_manual_migration] AVISO: Campo AFS legado 'J_3ASIZE' detectado. Migra├º├úo manual obrigat├│ria ÔåÆ SGT_SCAT. Depende do Segmentation Scenario ID configurado no sistema ÔÇö n├úo h├í valor universal
+- Line 153: [afs_manual_migration] AVISO: Tabela namespace /AFS/ detectada. Migrar para /FSH/ ou FSH_*. A tabela inteira mudou de namespace ÔÇö estrutura diferente; ajuste o JOIN/SELECT
+- Line 201: [afs_manual_migration] AVISO: Campo AFS legado 'J_3ASIZE' detectado. Migra├º├úo manual obrigat├│ria ÔåÆ SGT_SCAT. Depende do Segmentation Scenario ID configurado no sistema ÔÇö n├úo h├í valor universal
+- Line 206: [afs_manual_migration] AVISO: Campo AFS legado 'J_3ASIZE' detectado. Migra├º├úo manual obrigat├│ria ÔåÆ SGT_SCAT. Depende do Segmentation Scenario ID configurado no sistema ÔÇö n├úo h├í valor universal
+
+AFS LEGACY FIELDS DETECTED (Requires Manual Validation):
+- J_3ASIZE (e.g. J_1BNFLIN-J_3ASIZE): SGT_SCAT
+- /AFS/MVKE (ou outra tabela /AFS/): /FSH/MVKE ou FSH_*

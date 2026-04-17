@@ -1,0 +1,10 @@
+{
+  "name": "abapGit",
+  "image": "mcr.microsoft.com/vscode/devcontainers/javascript-node:0-20",
+  "customizations": {
+    "vscode": {
+      "extensions": ["larshp.vscode-abaplint"]
+    }
+  },
+  "postCreateCommand": "npm install"
+}

@@ -1,0 +1,73 @@
+REPORT zs4_sd_rp_perf_com_notas.
+
+INCLUDE <icon>.
+
+*---------------------------------------------------------------------*
+*                           LUPO                                      *
+*---------------------------------------------------------------------*
+* Programa   : ZS4_SD_RP_PERF_COM_NOTAS                               *
+* Módulo     : SD                                                     *
+* Propósito  : Cálculo do faturamento nas visões contábil e comercial.*
+*---------------------------------------------------------------------*
+* Refactored by: S/4HANA Modernization Assistant                      *
+* Date         : Current Date                                         *
+*---------------------------------------------------------------------*
+
+CLASS lcl_exception DEFINITION INHERITING FROM cx_static_check.
+ENDCLASS.
+
+CLASS lcl_app DEFINITION DEFERRED.
+CLASS lcl_alv_events DEFINITION.
+
+*---------------------------------------------------------------------*
+* TYPES                                                               *
+*---------------------------------------------------------------------*
+TYPES:
+  BEGIN OF ty_konv,
+    knumv TYPE konv-knumv,
+    kposn TYPE konv-kposn,
+    kawrt TYPE konv-kawrt,
+    kbetr TYPE konv-kbetr,
+    kwert TYPE konv-kwert,
+  END OF ty_konv,
+
+  BEGIN OF ty_konv_sum,
+    knumv TYPE konv-knumv,
+    kawrt TYPE konv-kawrt,
+    kwert TYPE konv-kwert,
+  END OF ty_konv_sum,
+
+  BEGIN OF ty_vbrk,
+    vbeln  TYPE vbrk-vbeln,
+    fkart  TYPE vbrk-fkart,
+    knumv  TYPE vbrk-knumv,
+    bukrs  TYPE vbrk-bukrs,
+    netwr  TYPE vbrk-netwr,
+    erdat  TYPE vbrk-erdat,
+    kunrg  TYPE vbrk-kunrg,
+    vkorg  TYPE vbrk-vkorg,
+    vtweg  TYPE vbrk-vtweg,
+    kunag  TYPE vbrk-kunag, " GPRADO - 24.07.18
+    vbeln2 TYPE j_1bnflin-refkey,
+    delfl  TYPE abap_bool,
+  END OF ty_vbrk,
+
+  BEGIN OF ty_vbrp,
+    vbeln TYPE vbeln_vf,
+    aubel TYPE vbeln_va,
+    aupos TYPE posnr_va,
+  END OF ty_vbrp,
+
+  BEGIN OF ty_vbrp_ec,
+    vbeln    TYPE vbeln_vf,
+    posnr    TYPE vbrp-posnr,
+    matnr    TYPE vbrp-matnr,
+    j_3asize TYPE vbrp-j_3asize,
+    aubel    TYPE vbeln_va,
+    aupos    TYPE posnr_va,
+  END OF ty_vbrp_ec,
+
+  BEGIN OF ty_knvp,
+    kunnr TYPE knvp-kunnr,
+    lifnr TYPE knvp-lifnr,
+  END OF ty_knvp.
